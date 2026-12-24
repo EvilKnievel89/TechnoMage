@@ -80,7 +80,13 @@ python paket.py
 Ergebnis ist `TechnoMage-Installer.exe`. Konverter, Python und Zig hängen gepackt
 an der Datei und werden beim Start in den Temp-Ordner entpackt.
 
+## Lizenz
+
+Der eigene Code steht unter der [MIT-Lizenz](LICENSE). Fremde Bestandteile
+behalten ihre Lizenzen, siehe [Lizenzen/UEBERSICHT.txt](Lizenzen/UEBERSICHT.txt).
+TechnoMage selbst gehört seinen Rechteinhabern und ist nicht enthalten.
+
 ## Dank
 
 pcrecomp und gunman von sp00nz; TechnoMageRecomp von GameRecomp, aus dem die
-Entpacker für EXE und Installationsarchiv übertragen sind. Alle Lizenzen: [Lizenzen/UEBERSICHT.txt](Lizenzen/UEBERSICHT.txt).
+Entpacker für EXE und Installationsarchiv übertragen sind.

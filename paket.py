@@ -140,7 +140,8 @@ def paket():
     zig_paket(os.path.join(kern, 'zig'))
     liz = os.path.join(ZIEL, 'Lizenzen')
     shutil.copytree(os.path.join(HIER, 'Lizenzen'), liz)
-    for a, b in ((os.path.join(libs, 'SDL2', 'LICENSE.txt'), 'SDL2.txt'),
+    for a, b in ((os.path.join(HIER, 'LICENSE'), 'TechnoMage-Installer.txt'),
+                 (os.path.join(libs, 'SDL2', 'LICENSE.txt'), 'SDL2.txt'),
                  (os.path.join(libs, 'openal', 'COPYING'), 'OpenAL-Soft-LGPL.txt'),
                  (os.path.join(libs, 'openal', 'LICENSE-pffft'), 'OpenAL-Soft-pffft.txt'),
                  (os.path.join(HIER, 'pcrecomp', 'LICENSE'), 'pcrecomp.txt'),

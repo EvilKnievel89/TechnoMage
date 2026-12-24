@@ -1,4 +1,9 @@
-Fremde Bestandteile und ihre Lizenzen
+Lizenzen
+
+Eigener Code (Hauptprogramm, Installer, Konverter)
+  EvilKnievel89                MIT           TechnoMage-Installer.txt
+
+Fremde Bestandteile
 
 Im Spiel (Ordner des fertigen Spiels; die Schrift auch im Installer)
   pcrecomp (sp00nz)            MIT           pcrecomp.txt
