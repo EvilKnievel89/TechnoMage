@@ -1,0 +1,108 @@
+; Schnittstelle fuer spielcode.dll: alles, was der uebersetzte Code vom
+; Hauptprogramm braucht. Fehlt hier etwas, meldet es der Linker im Konverter.
+NAME tm_recomp.exe
+EXPORTS
+    ; Register und Zustand (recomp_types.h)
+    g_eax DATA
+    g_ecx DATA
+    g_edx DATA
+    g_ebx DATA
+    g_esp DATA
+    g_ebp DATA
+    g_esi DATA
+    g_edi DATA
+    g_flag_k DATA
+    g_flag_a DATA
+    g_flag_b DATA
+    g_flag_cf DATA
+    g_st DATA
+    g_st_i64 DATA
+    g_fp_top DATA
+    g_fpu_cw DATA
+    g_xmm DATA
+    g_fs_base DATA
+    g_seg_cs DATA
+    g_seg_ds DATA
+    g_seg_es DATA
+    g_seg_ss DATA
+    g_cur_func DATA
+    g_icall_trace DATA
+    g_icall_from DATA
+    g_icall_trace_idx DATA
+    g_icall_count DATA
+    g_backedges DATA
+    recomp_yield_hook DATA
+    ; Laufzeit (native32.c)
+    recomp_lookup
+    recomp_lookup_import
+    recomp_lookup_manual
+    ; Eingriffe des Hauptprogramms (run_lift.py, HOST_PATCHES)
+    tm_audio_eax_mode
+    tm_blink_flags
+    tm_cd_drives
+    tm_center_x
+    tm_center_y
+    tm_close_window
+    tm_digit_test
+    tm_fix_fan
+    tm_fix_fan_blown
+    tm_fix_input
+    tm_fix_message
+    tm_fix_race
+    tm_fix_timers
+    tm_fix_tower_event
+    tm_focal
+    tm_hud_arg_x
+    tm_hud_left
+    tm_hud_slot_x
+    tm_ini_load
+    tm_ini_save
+    tm_iris_gap
+    tm_keys_dialog
+    tm_load_cfg
+    tm_load_tick
+    tm_log_x
+    tm_log_y
+    tm_logical_proj
+    tm_menu_main_after
+    tm_menu_main_args
+    tm_menu_pause_args
+    tm_menu_text
+    tm_menu_volumes
+    tm_mouse_left
+    tm_mouse_lparam
+    tm_mouse_width
+    tm_pad_angle
+    tm_pad_bits
+    tm_pad_camera
+    tm_pad_enabled
+    tm_pad_force
+    tm_pad_hit
+    tm_persp_begin
+    tm_persp_end
+    tm_quickload_slot
+    tm_ref_height
+    tm_ref_width
+    tm_save_thumb
+    tm_steady_after
+    tm_steady_before
+    tm_steady_char_begin
+    tm_steady_char_end
+    tm_steady_frame
+    tm_tempo_measure
+    tm_tempo_min
+    tm_tempo_part
+    tm_tempo_part_div
+    tm_tempo_set
+    tm_tempo_step
+    tm_tile_tick
+    tm_ui_active
+    tm_ui_frame
+    tm_ui_saveload
+    tm_ui_title
+    tm_view_lights
+    tm_view_pool
+    tm_view_reach
+    tm_view_tile
+    tm_view_tile_end
+    tm_view_tiles

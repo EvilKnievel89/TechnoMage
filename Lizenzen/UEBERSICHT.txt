@@ -1,0 +1,22 @@
+Fremde Bestandteile und ihre Lizenzen
+
+Im Spiel (Ordner des fertigen Spiels; die Schrift auch im Installer)
+  pcrecomp (sp00nz)            MIT           pcrecomp.txt
+  gunman, Teile (sp00nz)       MIT           gunman.txt
+  SDL 2.32.10                  zlib          SDL2.txt
+  OpenAL Soft 1.25.2           LGPL          OpenAL-Soft-LGPL.txt, OpenAL-Soft-pffft.txt
+                               unveraendert als eigene DLL, austauschbar
+                               Quelltext: https://openal-soft.org
+  IM Fell English SC           SIL OFL 1.1   IM-Fell-English-SC.txt
+  MinGW-w64-Laufzeit           siehe Datei   MinGW-w64.txt
+
+Nur im Installer
+  TechnoMageRecomp, rc-unpack und rc-media   MIT   TechnoMageRecomp.txt
+    (GameRecomp; nach Python uebertragen in konverter/upx.py und konverter/quelle.py)
+  Zig 0.17.1 mit LLVM/Clang    MIT, Apache 2.0 mit LLVM-Ausnahme   Zig.txt, LLVM.txt
+  Python 3.14                  PSF           Python.txt
+  Capstone 5.0.9               BSD           Capstone.txt
+  pefile 2024.8.26             MIT           pefile.txt
+  Pillow 13.0.0                MIT-CMU       Pillow.txt
+
+TechnoMage selbst gehoert seinen Rechteinhabern und ist nicht enthalten.

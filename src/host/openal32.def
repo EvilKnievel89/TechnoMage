@@ -1,0 +1,34 @@
+; Importbibliothek fuer OpenAL Soft (soft_oal.dll als OpenAL32.dll), von
+; CMakeLists.txt mit lib.exe erzeugt. Die OpenAL32.lib des Pakets ist im
+; MinGW-Format, damit kann link.exe die DLL nicht verzoegert laden.
+; Enthaelt die direkt benutzten Funktionen (audio.c); EFX-Funktionen holt
+; audio.c ueber alGetProcAddress.
+LIBRARY OpenAL32.dll
+EXPORTS
+    alBufferData
+    alDeleteBuffers
+    alDeleteSources
+    alDistanceModel
+    alGenBuffers
+    alGenSources
+    alGetProcAddress
+    alGetSourcei
+    alListener3f
+    alListenerfv
+    alSource3f
+    alSource3i
+    alSourcePlay
+    alSourceQueueBuffers
+    alSourceStop
+    alSourcef
+    alSourcei
+    alSpeedOfSound
+    alcCloseDevice
+    alcCreateContext
+    alcDestroyContext
+    alcGetIntegerv
+    alcGetProcAddress
+    alcGetString
+    alcIsExtensionPresent
+    alcMakeContextCurrent
+    alcOpenDevice

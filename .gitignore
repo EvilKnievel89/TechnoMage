@@ -1,0 +1,36 @@
+# Heruntergeladene Werkzeuge und Ergebnisse
+/werkzeuge/
+/build/
+/TechnoMage-Konverter/
+/TechnoMage-Konverter*.zip
+/TechnoMage-Spiel/
+__pycache__/
+*.pyc
+
+# Spieldateien und daraus erzeugter Code gehoeren nie ins Repository
+*.exe
+*.dll
+*.obj
+*.o
+*.lib
+*.iso
+*.bin
+*.cue
+*.OVL
+*.TPL
+*.TSG
+*.LEV
+*.BIK
+*.WAV
+*.MP3
+*.tga
+*.cmp
+*.isu
+TECHMAGE.CFG*
+Music.cfg
+TechnoMage.ini
+recomp_[0-9]*.c
+recomp_funcs.h
+recomp_dispatch.c
+logo.png
+_arbeit/

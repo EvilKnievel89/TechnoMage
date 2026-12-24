@@ -1,0 +1,26 @@
+#include <winver.h>
+#include "ressourcen.h"
+/* Bilder erzeugt paket.py in build\setup\ */
+R_SYMBOL      ICON   "setup.ico"
+R_HINTERGRUND RCDATA "hintergrund.jpg"
+R_RAD         RCDATA "rad.png"
+R_KERN        RCDATA "kern.png"
+R_SCHRIFT     RCDATA "schrift.ttf"
+1 24 "setup.manifest"
+
+1 VERSIONINFO
+FILEVERSION 0,2,0,0
+PRODUCTVERSION 0,2,0,0
+FILEOS 0x4
+FILETYPE 0x1
+{
+  BLOCK "StringFileInfo" {
+    BLOCK "040704B0" {
+      VALUE "FileDescription", "Installer f\374r TechnoMage (inoffizielles Fanprojekt)"
+      VALUE "ProductName", "TechnoMage-Installer"
+      VALUE "FileVersion", "0.2"
+      VALUE "OriginalFilename", "TechnoMage-Installer.exe"
+    }
+  }
+  BLOCK "VarFileInfo" { VALUE "Translation", 0x407, 1200 }
+}

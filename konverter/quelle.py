@@ -1,0 +1,319 @@
+"""Woher die Spieldateien kommen: Installation, CD oder CD-Image.
+
+Alle Quellen sehen gleich aus: dateien() nennt Pfad (klein geschrieben, mit /)
+und Groesse, lies(pfad) liefert den Inhalt. katalog/dateien.json nennt zu jeder
+Datei der Heft-CD Groesse und SHA-256; damit faellt jede Beschaedigung auf.
+
+Der Leser fuer die InstallShield-Archive folgt TechnoMageRecomp,
+recomp/crates/rc-media/src/iscab.rs (MIT, Copyright (c) 2026 GameRecomp, siehe
+Lizenzen/TechnoMageRecomp.txt).
+"""
+import hashlib
+import json
+import os
+import re
+import struct
+import threading
+import zlib
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+IMAGES = ('.iso', '.bin', '.img', '.mdf', '.cue')
+
+
+class Abbruch(Exception):
+    """Fehler mit einer Erklaerung fuer den Spieler."""
+
+
+class Defekt(Exception):
+    """Diese Datei laesst sich nicht lesen."""
+
+
+def le16(b, o):
+    return struct.unpack_from('<H', b, o)[0]
+
+
+def le32(b, o):
+    return struct.unpack_from('<I', b, o)[0]
+
+
+def le64(b, o):
+    return struct.unpack_from('<Q', b, o)[0]
+
+
+# ------------------------------------------------------------ Dateisysteme
+
+class Ordner:
+    """Dateien unter einem Ordner."""
+
+    def __init__(self, pfad):
+        self.wurzel, self.d = pfad, {}
+
+        def fehler(e):
+            if os.path.normcase(e.filename or '') == os.path.normcase(pfad):
+                raise e
+        for o, _, fs in os.walk(pfad, onerror=fehler):
+            for f in fs:
+                p = os.path.join(o, f)
+                try:
+                    self.d[os.path.relpath(p, pfad).replace('\\', '/').lower()] = (p, os.path.getsize(p))
+                except OSError:
+                    pass
+
+    def dateien(self):
+        return {n: g for n, (_, g) in self.d.items()}
+
+    def lies(self, name):
+        try:
+            with open(self.d[name][0], 'rb') as f:
+                return f.read()
+        except OSError as e:
+            raise Defekt(str(e))
+
+
+class Image:
+    """ISO 9660 mit Joliet: Sektoren zu 2048 Byte oder roh (2352, auch mit 96 Byte Subkanal)."""
+
+    def __init__(self, pfad):
+        if pfad.lower().endswith('.cue'):
+            with open(pfad, encoding='latin-1') as f:
+                m = re.search(r'FILE\s+"?(.+?)"?\s+BINARY', f.read(), re.I)
+            pfad = os.path.join(os.path.dirname(pfad), m.group(1)) if m else pfad
+        if not os.path.isfile(pfad):
+            raise Abbruch('Die Image-Datei fehlt:\n%s' % pfad)
+        self.f, self.schloss = open(pfad, 'rb'), threading.Lock()
+        for self.sektor, self.kopf in ((2048, 0), (2352, 16), (2352, 24), (2448, 16), (2448, 24)):
+            if self.sektoren(16, 6)[1:6] == b'CD001':
+                break
+        else:
+            raise Abbruch('Das ist kein lesbares CD-Image:\n%s' % pfad)
+        self.d = {}
+        self._verzeichnis()
+
+    def sektoren(self, ab, laenge):
+        """laenge Bytes ab dem Sektor ab."""
+        aus = bytearray()
+        zahl = -(-laenge // 2048)
+        while zahl > 0:
+            n = min(zahl, 4096)
+            with self.schloss:
+                self.f.seek(ab * self.sektor)
+                b = self.f.read(n * self.sektor)
+            if self.sektor == 2048:
+                aus += b
+            else:
+                for i in range(self.kopf, len(b), self.sektor):
+                    aus += b[i:i + 2048]
+            if len(b) < n * self.sektor:
+                break                           # Image zu kurz: faellt an der Laenge auf
+            ab, zahl = ab + n, zahl - n
+        return bytes(aus[:laenge])
+
+    def _verzeichnis(self):
+        wurzel, joliet = None, False
+        for s in range(16, 48):
+            d = self.sektoren(s, 2048)
+            if d[1:6] != b'CD001' or d[0] == 255:
+                break
+            if d[0] == 1 and wurzel is None:
+                wurzel = d[156:190]
+            if d[0] == 2 and d[88:91] in (b'%/@', b'%/C', b'%/E'):
+                wurzel, joliet = d[156:190], True
+        if wurzel is None:
+            raise Abbruch('Das CD-Image hat kein Inhaltsverzeichnis.')
+        gesehen = set()
+
+        def lauf(ab, laenge, vor):
+            if ab in gesehen or laenge > 1 << 24:
+                return
+            gesehen.add(ab)
+            b, i = self.sektoren(ab, laenge), 0
+            while i < len(b):
+                n = b[i]
+                if n < 34:                      # Eintraege gehen nicht ueber Sektorgrenzen
+                    i = (i // 2048 + 1) * 2048
+                    continue
+                name = b[i + 33:i + 33 + b[i + 32]]
+                if name not in (b'\0', b'\1'):
+                    t = name.decode('utf-16-be' if joliet else 'latin-1', 'replace').split(';')[0].lower()
+                    if b[i + 25] & 2:
+                        lauf(le32(b, i + 2), le32(b, i + 10), vor + t + '/')
+                    else:
+                        self.d[vor + t] = (le32(b, i + 2), le32(b, i + 10))
+                i += n
+        lauf(le32(wurzel, 2), le32(wurzel, 10), '')
+
+    def dateien(self):
+        return {n: g for n, (_, g) in self.d.items()}
+
+    def lies(self, name):
+        ab, laenge = self.d[name]
+        b = self.sektoren(ab, laenge)
+        if len(b) != laenge:
+            raise Defekt('Image zu kurz')
+        return b
+
+
+# ------------------------------------------------------------ InstallShield
+
+class Archiv:
+    """InstallShield 6 und 7: data1.hdr mit data1.cab, data2.cab, ..."""
+    EINTRAG = 0x57
+
+    def __init__(self, fs):
+        self.fs, self.d, self.baende, self.schloss = fs, {}, {}, threading.Lock()
+        h = self.h = fs.lies('data1.hdr')
+        if len(h) < 0x200 or h[:4] != b'ISc(':
+            raise Abbruch('Das Installationsarchiv der CD (data1.hdr) ist nicht lesbar.')
+        v = le32(h, 4)
+        if (v >> 24 == 1 and v >> 12 & 15 or 0) not in (6, 7):
+            raise Abbruch('Diese CD kennt der Installer nicht.\n'
+                          'Er braucht die Heft-CD der SCREENFUN 03/2004 (TechnoMage 1.04).')
+        try:
+            self._verzeichnis()
+        except (struct.error, IndexError, ValueError):
+            raise Abbruch('Das Installationsarchiv der CD (data1.hdr) ist beschaedigt.')
+
+    def _verzeichnis(self):
+        h = self.h
+        b = le32(h, 12)
+        t = b + le32(h, b + 0x0c)
+        tab = t + le32(h, b + 0x2c)
+
+        def text(o):
+            return h[t + o:h.index(b'\0', t + o)].decode('cp1252', 'replace')
+        ordner = [text(le32(h, t + 4 * i)).replace('\\', '/').strip('/') for i in range(le32(h, b + 0x1c))]
+        for i in range(le32(h, b + 0x28)):
+            e = tab + i * self.EINTRAG
+            name = le32(h, e + 0x3a)
+            if le16(h, e) & 8 or not name:
+                continue
+            nr, q = i, e
+            if h[e + 0x54] & 1:                 # Inhalt steht bei einer frueheren Datei
+                nr = le32(h, e + 0x4c)
+                q = tab + nr * self.EINTRAG
+            if not le64(h, q + 0x12):
+                continue
+            o = ordner[le16(h, e + 0x3e)]
+            self.d.setdefault(((o + '/' if o else '') + text(name)).lower(), (nr, q))
+
+    def dateien(self):
+        return {n: le64(self.h, q + 2) for n, (_, q) in self.d.items()}
+
+    def _band(self, nr):
+        with self.schloss:
+            if nr not in self.baende:
+                name = 'data%d.cab' % nr
+                if name not in self.fs.dateien():
+                    raise Defekt(name + ' fehlt')
+                b = self.fs.lies(name)
+                if b[:4] != b'ISc(':
+                    raise Defekt(name + ' ist beschaedigt')
+                self.baende[nr] = (b, (le32(b, 0x1c), le32(b, 0x20), le64(b, 0x24), le64(b, 0x34),
+                                       le64(b, 0x3c), le64(b, 0x4c)))
+            return self.baende[nr]
+
+    def lies(self, name):
+        h, (nr, q) = self.h, self.d[name]
+        art, gross, klein, ab, band = le16(h, q), le64(h, q + 2), le64(h, q + 10), le64(h, q + 0x12), le16(h, q + 0x55)
+        soll = klein if art & 4 else gross
+        roh, erster = bytearray(), True
+        while len(roh) < soll:                  # eine Datei kann ueber mehrere Baende gehen
+            b, (von, bis, va, vk, la, lk) = self._band(max(band, 1))
+            if nr == bis and la not in (0, 0x7fffffff):
+                o, n = la, lk
+            elif nr == von and va:
+                o, n = va, vk
+            elif erster:
+                o, n = ab, soll
+            else:
+                raise Defekt('Fortsetzung fehlt')
+            stueck = b[o:o + min(n, soll - len(roh))]
+            if not stueck:
+                raise Defekt('Archiv zu kurz')
+            roh += stueck
+            band, erster = band + 1, False
+        if art & 2:
+            roh = bytes((((c ^ 0xd5) >> 2 | (c ^ 0xd5) << 6) - i % 0x47) & 255 for i, c in enumerate(roh))
+        if art & 4:
+            aus, p = [], 0
+            try:
+                while p < len(roh):
+                    n = le16(roh, p)
+                    aus.append(zlib.decompressobj(-15).decompress(bytes(roh[p + 2:p + 2 + n])))
+                    p += 2 + n
+            except (zlib.error, struct.error):
+                raise Defekt('Archivdaten beschaedigt')
+            roh = b''.join(aus)
+        if len(roh) != gross or hashlib.md5(roh).digest() != h[q + 0x1a:q + 0x2a]:
+            raise Defekt('falsche Pruefsumme im Archiv')
+        return bytes(roh)
+
+
+class HeftCD:
+    """Archive des Installers und die offenen Ordner Mov, Mus und Spc."""
+
+    def __init__(self, fs):
+        self.fs, self.archiv = fs, Archiv(fs)
+        self.imarchiv = self.archiv.dateien()
+        self.offen = {n: g for n, g in fs.dateien().items() if n.split('/')[0] in ('mov', 'mus', 'spc')}
+
+    def dateien(self):
+        return {**self.offen, **self.imarchiv}
+
+    def lies(self, name):
+        return (self.archiv if name in self.imarchiv else self.fs).lies(name)
+
+
+# ------------------------------------------------------------ Auswahl
+
+class Quelle:
+    """Eine vom Spieler genannte Quelle; art ist 'ordner', 'cd' oder 'image'."""
+
+    def __init__(self, pfad):
+        self.pfad = pfad
+        try:
+            if os.path.isfile(pfad):
+                self.art, self.fs = 'image', self._cd(Image(pfad))
+            elif os.path.isdir(pfad):
+                self._ordner(pfad)
+            else:
+                raise Abbruch('Das gibt es nicht (mehr):\n%s' % pfad)
+        except (OSError, Defekt) as e:
+            raise Abbruch('Die Quelle ist nicht lesbar:\n%s\n%s' % (pfad, getattr(e, 'strerror', None) or e))
+        self.namen = self.fs.dateien()
+
+    def _ordner(self, pfad):
+        namen = {f.lower(): f for f in os.listdir(pfad)}
+        if 'technomage.exe' in namen:
+            self.art, self.fs = 'ordner', Ordner(pfad)
+        elif 'data1.hdr' in namen:
+            self.art, self.fs = 'cd', self._cd(Ordner(pfad))
+        else:
+            # Ordner mit einem Image darin; BIN und CUE gehoeren zusammen
+            images = [f for n, f in sorted(namen.items()) if n.endswith(IMAGES[:-1])]
+            if len(images) != 1:
+                raise Abbruch('Hier liegt weder TechnoMage noch ein einzelnes CD-Image:\n%s' % pfad)
+            self.pfad = os.path.join(pfad, images[0])
+            self.art, self.fs = 'image', self._cd(Image(self.pfad))
+
+    @staticmethod
+    def _cd(fs):
+        namen = fs.dateien()
+        if 'data1.hdr' in namen:
+            return HeftCD(fs)
+        if 'technomage.exe' in namen:           # Image einer Installation
+            return fs
+        raise Abbruch('Auf dieser CD ist TechnoMage nicht zu finden.')
+
+    def text(self):
+        return {'ordner': 'Installierter Spielordner', 'cd': 'CD', 'image': 'CD-Image'}[self.art]
+
+
+def katalog():
+    """Pfad im Spielordner -> (Groesse, SHA-256)."""
+    with open(os.path.join(HIER, 'katalog', 'dateien.json'), encoding='utf-8') as f:
+        return {n: tuple(v) for n, v in json.load(f).items()}
+
+
+def summe(daten):
+    return hashlib.sha256(daten).hexdigest()
