@@ -1,46 +1,123 @@
+**Deutsch** | [English](README.en.md)
+
 # TechnoMage-Installer
 
 Macht aus der eigenen CD oder Installation von „TechnoMage – Die Rückkehr der
 Ewigkeit“ (Sunflowers, 2000) ein Spiel, das unter heutigem Windows läuft: hohe
 Auflösung, Breitbild, scharfe Schrift, Gamepad, neue Menüs.
 
-**Hier sind keine Spieldaten enthalten.** Der Installer liest die eigene
-`TechnoMage.exe`, übersetzt ihren Code auf dem eigenen Rechner und kopiert die
-Spieldateien in einen neuen Ordner. CD, Image oder Originalordner werden nur
-gelesen.
+![Das Hauptmenü](doku/bilder/hauptmenue.jpg)
 
-Stand: Prototyp für Windows (64 Bit).
+**Hier sind keine Spieldaten enthalten.** Du brauchst dein eigenes TechnoMage.
+Stand: Prototyp für Windows.
 
-## Was man braucht
+[Für Spieler](#für-spieler) · [Für Entwickler](#für-entwickler) · [Lizenz](#lizenz)
 
-- TechnoMage 1.04, deutsche Vollversion von der SCREENFUN-CD 03/2004: die CD,
-  ein Image davon (`.iso`, `.bin`/`.cue`, `.img`, `.mdf`) oder eine Installation.
-  Andere Ausgaben werden erkannt und abgelehnt. Fassungen mit Kopierschutz
-  verarbeitet der Installer nicht.
-- Windows 10 oder 11, 64 Bit, und eine Grafikkarte mit OpenGL 3.3
-- etwa 2 GB freien Platz am Ziel, während der Installation dazu 0,4 GB auf dem
-  Laufwerk mit dem Temp-Ordner
+---
 
-## Benutzen
+# Für Spieler
 
-1. `TechnoMage-Installer.exe` starten. Die Datei ist nicht signiert, Windows
-   kann deshalb beim ersten Start warnen.
-2. Quelle wählen oder auf das Fenster ziehen. Eine eingelegte oder eingebundene
-   CD findet der Installer selbst.
-3. Zielordner wählen und „Installieren“ drücken. Auf dem Entwicklungsrechner
-   dauert es 2 Minuten, mit nur 6 Kernen 3,5; ältere Rechner brauchen länger.
+## Herunterladen
 
-Jede Datei wird gegen eine Prüfsumme geprüft. Ist etwas beschädigt oder fehlt es
-(manche Images im Umlauf haben Lesefehler), fragt der Installer nach einer
-zweiten Quelle und nimmt nur die betroffenen Dateien von dort. Ein echtes
-CD-Laufwerk wird erst beim Kopieren geprüft, weil doppeltes Lesen lange dauert.
+**[Zur Download-Seite](https://github.com/EvilKnievel89/TechnoMage/releases)** –
+dort beim neuesten Eintrag unter „Assets“ nur die Datei
+**`TechnoMage-Installer.exe`** laden. „Source code“ brauchst du nicht. Es muss
+nichts weiter installiert werden.
 
-Meldungen des Spiels für die Fehlersuche stehen in `Gespeicherte Spiele\TechnoMage\TechnoMage.log`
-(bei jedem Start neu).
+## Was du brauchst
 
-Ohne Fenster, aus diesem Ordner heraus:
-`python konverter/konverter.py QUELLE --zweite QUELLE --ziel ORDNER`,
-nur prüfen mit `--pruefen`.
+- **TechnoMage 1.04**, die deutsche Vollversion von der SCREENFUN-CD 03/2004: die
+  CD, ein Image davon (`.iso`, `.bin`/`.cue`, `.img`, `.mdf`) oder eine
+  Installation. Andere Ausgaben werden erkannt und abgelehnt. Fassungen mit
+  Kopierschutz verarbeitet der Installer nicht.
+- **Windows 10 oder 11** (64 Bit) und eine Grafikkarte mit OpenGL 3.3. Getestet
+  ist bisher nur Windows 11.
+- **Etwa 2 GB freien Platz** am Ziel, während der Installation dazu 0,4 GB auf
+  dem Laufwerk mit dem Temp-Ordner.
+
+## Installieren
+
+1. **`TechnoMage-Installer.exe` starten.** Die Datei ist nicht signiert, Windows
+   kann deshalb beim ersten Start warnen. Die Prüfsumme (SHA-256) steht auf der
+   Download-Seite.
+2. **Quelle wählen:** „CD-Image …“ oder „Ordner oder CD …“, oder die Datei bzw.
+   den Ordner auf das Fenster ziehen. Eine eingelegte oder eingebundene CD findet
+   der Installer selbst. Ein Haken zeigt, dass die Ausgabe passt.
+3. **Ziel wählen** und „Installieren“ drücken.
+4. **Warten.** Der Code des Spiels wird auf deinem Rechner übersetzt. Auf dem
+   Entwicklungsrechner dauert das 2 Minuten, ältere Rechner brauchen länger.
+5. **Spielen:** über die Verknüpfung auf dem Desktop oder im Startmenü.
+
+| Quelle und Ziel wählen | Installation läuft |
+|---|---|
+| ![Installer: Quelle und Ziel wählen](doku/bilder/installer-auswahl.jpg) | ![Installer: Fortschritt](doku/bilder/installer-fortschritt.jpg) |
+
+CD, Image oder Originalordner werden nur gelesen, nie verändert.
+
+## Modern oder Retro
+
+Unter „Einstellungen“ → „Anzeige“ wechselst du die Grafik, auch mitten im Spiel.
+Änderungen gelten nach „Speichern“, ohne Neustart.
+
+| Modern (Vorgabe) | Retro |
+|---|---|
+| ![Spielszene in Modern](doku/bilder/spiel-modern.jpg) | ![Dieselbe Szene in Retro](doku/bilder/spiel-retro.jpg) |
+| Volle Auflösung, Breitbild, größere Sichtweite, ruhiges Bild, scharfe Schrift | Wie das Original: 640×480 in 4:3 mit groben Bildpunkten, ohne Verbesserungen |
+
+Dort stehen auch Fenster oder Vollbild, Auflösung, VSync, Bildrate und
+Helligkeit.
+
+## Steuerung
+
+Tasten und Knöpfe lassen sich unter „Einstellungen“ → „Steuerung“ ändern, die des
+Controllers, während er benutzt wird. Sticks und Steuerkreuz sind fest. Das Spiel zeigt die passenden Tasten oder Knöpfe an
+und wechselt von selbst zwischen Tastatur, Xbox und PlayStation.
+
+| Aktion | Tastatur und Maus | Xbox | PlayStation |
+|---|---|---|---|
+| Laufen | Pfeiltasten oder rechte Maustaste halten | linker Stick, Steuerkreuz | linker Stick, Steuerkreuz |
+| Aktion | Strg links, linke Maustaste | X | Quadrat |
+| Springen | Alt links, mittlere Maustaste | A | Kreuz |
+| Zauberspruch | C | B | Kreis |
+| Werkzeug | V | Y | Dreieck |
+| Kamera drehen | Y / X, Bild auf / ab, Mausrad | rechter Stick, LB / RB | rechter Stick, L1 / R1 |
+| Rucksack | I | Back | Create |
+| Karte | M, Tab | LT | L2 |
+| Questlog | Q | RT | R2 |
+| Pausemenü | Esc | Start | Options |
+| Speichern und Laden | F11 oder im Pausemenü | im Pausemenü | im Pausemenü |
+
+![Das Pausemenü](doku/bilder/pausemenue.jpg)
+
+## Wenn etwas nicht klappt
+
+- **Der Installer fragt nach einer zweiten Quelle:** Jede Datei wird gegen eine
+  Prüfsumme geprüft. Ist etwas beschädigt oder fehlt es (manche Images haben
+  Lesefehler), gib eine zweite CD, ein Image oder eine Installation an. Nur die
+  betroffenen Dateien kommen dann von dort.
+- **Das Spiel startet nicht oder macht Fehler:** Meldungen stehen in
+  `Gespeicherte Spiele\TechnoMage\TechnoMage.log`, bei jedem Start neu. Hänge die
+  Datei an, wenn du ein
+  [Problem meldest](https://github.com/EvilKnievel89/TechnoMage/issues).
+- **Deinstallieren:** Spielordner und Verknüpfungen löschen. Spielstände und
+  Einstellungen liegen getrennt davon in `Gespeicherte Spiele\TechnoMage`.
+
+---
+
+# Für Entwickler
+
+## So funktioniert es
+
+Das Spiel wird statisch rekompiliert: Der Konverter liest die eigene
+`TechnoMage.exe`, übersetzt ihren Maschinencode mit
+[pcrecomp](https://github.com/sp00nznet/pcrecomp) nach C und baut daraus auf dem
+Rechner des Spielers die `spielcode.dll`. Das Hauptprogramm `tm_recomp.exe` ist
+fertig dabei, enthält keinen Code des Spiels und stellt Grafik, Ton, Eingabe und
+Menüs bereit.
+
+Ablauf: Prüfsummen prüfen → Dateien kopieren → Menübilder und Schriften aus den
+Spieldateien erzeugen → `TechnoMage.exe` entpacken und nach C übersetzen →
+`spielcode.dll` bauen.
 
 ## Aufbau
 
@@ -52,13 +129,9 @@ nur prüfen mit `--pruefen`.
 | `konverter` | der Konverter (Python), den der Installer unsichtbar startet |
 | `konverter/katalog` | Adressen der Funktionen in der `TechnoMage.exe`, Namen und Prüfsummen der Spieldateien |
 | `konverter/bilder` | Hintergrundbild (mit KI erzeugt) und Menüschrift |
-| `pcrecomp` | benötigte Teile von [pcrecomp](https://github.com/sp00nznet/pcrecomp) |
+| `pcrecomp` | benötigte Teile von pcrecomp |
 | `Lizenzen` | Lizenzen fremder Bestandteile |
-
-Ablauf: Prüfsummen prüfen → Dateien kopieren → Menübilder und Schriften aus den
-Spieldateien erzeugen → `TechnoMage.exe` entpacken und nach C übersetzen →
-`spielcode.dll` bauen. `tm_recomp.exe` ist fertig dabei und enthält keinen Code
-des Spiels.
+| `doku/bilder` | Bilder für diese Seite |
 
 ## Selbst bauen
 
@@ -80,13 +153,24 @@ python paket.py
 Ergebnis ist `TechnoMage-Installer.exe`. Konverter, Python und Zig hängen gepackt
 an der Datei und werden beim Start in den Temp-Ordner entpackt.
 
-## Lizenz
+## Konverter ohne Fenster
+
+```powershell
+python konverter/konverter.py QUELLE --zweite QUELLE --ziel ORDNER
+```
+
+`--zweite` ist nur bei beschädigten Quellen nötig, `--pruefen` prüft nur.
+
+---
+
+# Lizenz
 
 Der eigene Code steht unter der [MIT-Lizenz](LICENSE). Fremde Bestandteile
 behalten ihre Lizenzen, siehe [Lizenzen/UEBERSICHT.txt](Lizenzen/UEBERSICHT.txt).
-TechnoMage selbst gehört seinen Rechteinhabern und ist nicht enthalten.
+TechnoMage selbst gehört seinen Rechteinhabern und ist nicht enthalten. Das gilt
+auch für die auf den Bildern gezeigten Spielinhalte.
 
-## Dank
+# Dank
 
 pcrecomp und gunman von sp00nz; TechnoMageRecomp von GameRecomp, aus dem die
 Entpacker für EXE und Installationsarchiv übertragen sind.
