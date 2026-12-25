@@ -9,7 +9,7 @@ current Windows: high resolution, widescreen, crisp text, gamepad, new menus.
 ![The main menu](doku/bilder/hauptmenue.jpg)
 
 **No game data is included here.** You need your own copy of TechnoMage.
-Status: prototype for Windows.
+Status: version 1.0 for Windows.
 
 > **Language:** The installer speaks English, French, German, Italian or Spanish,
 > depending on the language of Windows. The game itself is based on a German edition.
