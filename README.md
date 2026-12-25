@@ -22,21 +22,21 @@ Stand: Prototyp für Windows.
 **[Zur Download-Seite](https://github.com/EvilKnievel89/TechnoMage/releases)** –
 dort beim neuesten Eintrag unter „Assets“ nur die Datei
 **`TechnoMage-Installer.exe`** laden. „Source code“ brauchst du nicht. Es muss
-nichts weiter installiert werden. Der Installer spricht Deutsch, auf nicht
-deutschem Windows Englisch.
+nichts weiter installiert werden. Der Installer spricht Deutsch, Englisch,
+Französisch, Italienisch oder Spanisch, je nach Sprache von Windows.
 
 ## Was du brauchst
 
 - **TechnoMage 1.04**, die deutsche Vollversion von der SCREENFUN-CD 03/2004: die
   CD, ein Image davon (`.iso`, `.bin`/`.cue`, `.img`, `.mdf`) oder eine
   Installation. Andere Ausgaben werden erkannt und reichen allein nicht aus.
-- **Wenn du hast: Images der Verkaufsversionen** (deutsch 1.00, englisch 1.02,
-  italienisch). Der Installer holt daraus Ersatz für beschädigte Dateien, aus der
-  englischen und der italienischen auch die Sprache. Ihre kopiergeschützte EXE
+- **Wenn du hast: Images der Verkaufsversionen** (deutsch, englisch,
+  französisch, italienisch, spanisch). Der Installer holt daraus Ersatz für
+  beschädigte Dateien und die weiteren Sprachen. Ihre kopiergeschützte EXE
   benutzt er nicht.
 - **Windows 10 oder 11** (64 Bit) und eine Grafikkarte mit OpenGL 3.3. Getestet
   ist bisher nur Windows 11.
-- **Etwa 2 GB freien Platz** am Ziel (mit Englisch und Italienisch 2,3 GB), während der Installation dazu 0,4 GB auf
+- **Etwa 2 GB freien Platz** am Ziel (mit allen fünf Sprachen 2,6 GB), während der Installation dazu 0,4 GB auf
   dem Laufwerk mit dem Temp-Ordner.
 
 ## Installieren
@@ -49,7 +49,7 @@ deutschem Windows Englisch.
    der Installer selbst. Ein Haken zeigt, dass die Ausgabe passt.
    Hast du mehrere Images, lege sie in einen Ordner und wähle den Ordner: Der
    Installer findet die SCREENFUN-CD anhand der Prüfsumme und nimmt aus den anderen,
-   was fehlt oder beschädigt ist, dazu Englisch und Italienisch.
+   was fehlt oder beschädigt ist, dazu die weiteren Sprachen.
 3. **Ziel wählen** und „Installieren“ drücken.
 4. **Warten.** Der Code des Spiels wird auf deinem Rechner übersetzt. Auf dem
    Entwicklungsrechner dauert das 2 Minuten, ältere Rechner brauchen länger.
@@ -76,11 +76,14 @@ Helligkeit:
 
 ![Einstellungen: Seite „Anzeige“](doku/bilder/einstellungen-anzeige.jpg)
 
-## Auf Englisch oder Italienisch spielen
+## In einer anderen Sprache spielen
 
-War beim Installieren die englische oder die italienische Verkaufsversion dabei,
-stellst du unter „Einstellungen“ → „Spiel“ die Sprache um. Das wirkt nach einem
+War beim Installieren die englische, französische, italienische oder spanische
+Verkaufsversion dabei, stellst du unter „Einstellungen“ → „Spiel“ die Sprache um. Das wirkt nach einem
 Neustart des Spiels.
+
+Französisch und Spanisch sind noch nicht mit echten CDs getestet, nur mit
+nachgebauten Images. Wenn du eine davon hast, sind Rückmeldungen willkommen.
 
 ## Steuerung
 
@@ -173,7 +176,9 @@ python paket.py
 
 Ergebnis ist `TechnoMage-Installer.exe`. Konverter, Python und Zig hängen gepackt
 an der Datei und werden beim Start in den Temp-Ordner entpackt. Die Sprache folgt
-Windows; `--sprache de` oder `--sprache en` wählt sie fest.
+Windows; `--sprache de|en|fr|it|es` wählt sie fest. Die Texte auf Französisch,
+Italienisch und Spanisch stehen in `src/setup/texte.h` und `konverter/texte.py`;
+`python konverter/pruefe_texte.py` prüft, ob welche fehlen.
 
 ## Konverter ohne Fenster
 
@@ -183,7 +188,7 @@ python konverter/konverter.py QUELLE --zweite QUELLE --ziel ORDNER
 
 `QUELLE` darf auch ein Ordner mit mehreren Images sein. `--zweite` ist nur bei
 beschädigten Quellen nötig, `--pruefen` prüft nur.
-`--sprache de|en` gilt auch hier.
+`--sprache de|en|fr|it|es` gilt auch hier.
 
 ---
 

@@ -4,12 +4,13 @@
  * (konverter/konverter.py), der gepackt an dieser EXE haengt. Er laeuft
  * unsichtbar und meldet seinen Fortschritt zeilenweise (--maschine).
  *
- * TechnoMage-Installer.exe [--quelle PFAD] [--zweite PFAD] [--ziel ORDNER] [--los] [--sprache de|en]
+ * TechnoMage-Installer.exe [--quelle PFAD] [--zweite PFAD] [--ziel ORDNER] [--los] [--sprache de|en|fr|it|es]
  */
 #include "zeichnen.h"
 #include "nutzlast.h"
 #include "ressourcen.h"
 #include "sprache.h"
+#include "texte.h"
 #include <commdlg.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -19,7 +20,25 @@
 #include <thread>
 #include <vector>
 
-bool g_englisch;
+Sprache g_sprache = EN;
+const wchar_t* const g_kuerzel[5] = { L"de", L"en", L"fr", L"it", L"es" };
+
+const wchar_t* T(const wchar_t* de, const wchar_t* en) {
+    if (g_sprache == DE) return de;
+    if (g_sprache != EN)
+        for (const Uebersetzung& u : k_texte) if (!wcscmp(u.en, en)) return u.t[g_sprache - FR];
+    return en;
+}
+
+static Sprache windows_sprache() {
+    switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
+    case LANG_GERMAN: return DE;
+    case LANG_FRENCH: return FR;
+    case LANG_ITALIAN: return IT;
+    case LANG_SPANISH: return ES;
+    default: return EN;
+    }
+}
 
 namespace {
 const wchar_t* const SCHRITT[][2] = { { L"Spieldateien kopieren", L"Copying game files" },
@@ -120,7 +139,7 @@ bool starten(const std::wstring& argumente, bool melden = true) {
     HANDLE err = CreateFileW((g_temp + L"\\fehler.txt").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, 0, nullptr);
     HANDLE nichts = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ, &sa, OPEN_EXISTING, 0, nullptr);
     std::wstring py = g_wurzel + L"\\konverter\\python\\python.exe";
-    std::wstring zeile = L"\"" + py + L"\" -X utf8 -B" + arg(g_wurzel + L"\\konverter\\konverter.py") + T(L" --maschine --sprache de", L" --maschine --sprache en") + argumente;
+    std::wstring zeile = L"\"" + py + L"\" -X utf8 -B" + arg(g_wurzel + L"\\konverter\\konverter.py") + L" --maschine --sprache " + g_kuerzel[g_sprache] + argumente;
     STARTUPINFOW si = { sizeof si };
     si.dwFlags = STARTF_USESTDHANDLES;
     si.hStdInput = nichts, si.hStdOutput = schreiben, si.hStdError = err;
@@ -352,20 +371,14 @@ void zeile(const std::wstring& z) {
     else if (f[0] == L"M") {
         g_fehlt = _wtoi(f[1].c_str());
         bool klang = f[1] == f[2], eine = g_fehlt == 1;
-        if (g_englisch) {
-            g_mangel = (eine ? std::wstring(L"One") : f[1]) + (klang ? L" sound file" : L" file") +
-                       (eine ? L" is missing or damaged. " : L"s are missing or damaged. ") +
-                       (!g_zweite.empty() ? L"The second source has no intact copy either."
-                        : eine ? L"It can be taken from a second source, such as an installation or the CD."
-                               : L"They can be taken from a second source, such as an installation or the CD.");
-            return;
-        }
-        g_mangel = (g_fehlt == 1 ? std::wstring(L"Eine ") : f[1] + L" ") + (klang ? L"Klangdatei" : L"Datei") +
-                   (g_fehlt == 1 ? L" fehlt oder ist besch\u00e4digt. " : klang ? L"en fehlen oder sind besch\u00e4digt. " : L"en fehlen oder sind besch\u00e4digt. ") +
-                   (g_zweite.empty() ? L"Sie lassen sich aus einer zweiten Quelle erg\u00e4nzen, etwa einer Installation oder der CD."
-                                     : L"Auch die zweite Quelle enth\u00e4lt sie nicht unbesch\u00e4digt.");
-        if (g_fehlt == 1 && g_zweite.empty()) g_mangel = (klang ? L"Eine Klangdatei" : L"Eine Datei") +
-            std::wstring(L" fehlt oder ist besch\u00e4digt. Sie l\u00e4sst sich aus einer zweiten Quelle erg\u00e4nzen, etwa einer Installation oder der CD.");
+        std::wstring s = klang ? eine ? T(L"Eine Klangdatei fehlt oder ist besch\u00e4digt. ", L"One sound file is missing or damaged. ")
+                                      : T(L"%s Klangdateien fehlen oder sind besch\u00e4digt. ", L"%s sound files are missing or damaged. ")
+                               : eine ? T(L"Eine Datei fehlt oder ist besch\u00e4digt. ", L"One file is missing or damaged. ")
+                                      : T(L"%s Dateien fehlen oder sind besch\u00e4digt. ", L"%s files are missing or damaged. ");
+        if (!eine) s.replace(s.find(L"%s"), 2, f[1]);
+        g_mangel = s + (!g_zweite.empty() ? T(L"Auch die zweite Quelle enth\u00e4lt sie nicht unbesch\u00e4digt.", L"The second source has no intact copy either.")
+            : eine ? T(L"Sie l\u00e4sst sich aus einer zweiten Quelle erg\u00e4nzen, etwa einer Installation oder der CD.", L"It can be taken from a second source, such as an installation or the CD.")
+                   : T(L"Sie lassen sich aus einer zweiten Quelle erg\u00e4nzen, etwa einer Installation oder der CD.", L"They can be taken from a second source, such as an installation or the CD."));
     } else if (f[0] == L"G") g_platz = _wcstoui64(f[1].c_str(), nullptr, 10);
     else if (f[0] == L"S") g_schritt = _wtoi(f[1].c_str());
     else if (f[0] == L"P") {
@@ -469,12 +482,13 @@ std::wstring gb(unsigned long long n) {
     wchar_t b[32];
     double g = (double)n / 1e9;
     swprintf(b, 32, g < 10 ? L"%.1f GB" : L"%.0f GB", g);
-    for (wchar_t* p = b; *p && !g_englisch; p++) if (*p == L'.') *p = L',';
-    return b;
+    for (wchar_t* p = b; *p && g_sprache != EN; p++) if (*p == L'.') *p = L',';
+    std::wstring s = b;
+    return g_sprache == FR ? s.replace(s.size() - 2, 2, L"Go") : s;
 }
 
 void seite_wahl() {
-    tafel(64, 760, L"Installation");
+    tafel(64, 760, T(L"Installation", L"Installation"));
     float y = 176, r = PX + 720;
     z_text(T(L"Quelle", L"Source"), PX + 50, y, 44, 36, C_DIM);
     float w = knopf(K_ORDNER, T(L"Ordner oder CD \u2026", L"Folder or CD \u2026"), r, y, 44, 32, RECHTS);
@@ -781,7 +795,7 @@ LRESULT CALLBACK fenster(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int zeigen) {
     SetDllDirectoryW(L"");                      // keine DLLs aus dem Downloadordner
-    g_englisch = PRIMARYLANGID(GetUserDefaultUILanguage()) != LANG_GERMAN;
+    g_sprache = windows_sprache();
     (void)CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (!z_start(inst)) { MessageBoxW(nullptr, T(L"Die Anzeige lie\u00df sich nicht starten.", L"The display could not be started."), L"TechnoMage", MB_ICONERROR); return 1; }
     wchar_t p[32768];
@@ -798,7 +812,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int zeigen) {
         else if (i + 1 < n && s == L"--quelle") g_quelle = a[++i];
         else if (i + 1 < n && s == L"--zweite") g_zweite = a[++i];
         else if (i + 1 < n && s == L"--ziel") ziel = a[++i];
-        else if (i + 1 < n && s == L"--sprache") g_englisch = wcscmp(a[++i], L"de") != 0;
+        else if (i + 1 < n && s == L"--sprache") {
+            i++;
+            for (int k = 0; k < 5; k++) if (!wcscmp(a[i], g_kuerzel[k])) g_sprache = (Sprache)k;
+        }
         else if (s[0] != L'-') g_quelle = s;    // auf das Symbol gezogen
     }
     LocalFree(a);

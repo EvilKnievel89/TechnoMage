@@ -125,7 +125,7 @@ def paket():
     for teil in ('tools', 'runtime/recomp32/recomp_types.h', 'LICENSE', 'NOTICE'):
         a, b = os.path.join(HIER, 'pcrecomp', teil), os.path.join(kern, 'pcrecomp', teil)
         if os.path.isdir(a):
-            shutil.copytree(a, b, ignore=shutil.ignore_patterns('__pycache__', 'audit_repo.py'))
+            shutil.copytree(a, b, ignore=shutil.ignore_patterns('__pycache__', 'audit_repo.py', 'pruefe_texte.py'))
         else:
             os.makedirs(os.path.dirname(b), exist_ok=True)
             shutil.copy2(a, b)

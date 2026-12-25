@@ -7,13 +7,14 @@
  * Das Spiel kennt LANGUAGE in TECHMAGE.CFG (0x59DE18: 0 GER, 1 ENG, ...) und
  * liest damit TXT\<Sprache>\*.DLG. Die Sprachausgabe SPC\<Level>.PCK hat keinen
  * Sprachordner; hier wird sie auf SPC\<Sprache>\<Level>.PCK umgeleitet, wenn es
- * die Datei dort gibt (Deutsch bleibt in SPC\). Italienisch braucht ausserdem
+ * die Datei dort gibt (Deutsch bleibt in SPC\). Franzoesisch, Italienisch und Spanisch brauchen ausserdem
  * Bilddateien mit Akzenten in der Schrift (lang.c). Einstellung: [Spiel] Sprache
- * in der TechnoMage.ini (Deutsch | Englisch | Italienisch), wirkt nach einem Neustart.
+ * in der TechnoMage.ini (Deutsch | Englisch | Franzoesisch |
+ * Italienisch | Spanisch), wirkt nach einem Neustart.
  */
 #include <stdint.h>
 
-enum { TM_LANG_GER = 0, TM_LANG_ENG = 1, TM_LANG_ITA = 3 };     /* Indizes des Spiels */
+enum { TM_LANG_GER = 0, TM_LANG_ENG = 1, TM_LANG_FRA = 2, TM_LANG_ITA = 3, TM_LANG_SPA = 4 };     /* Indizes des Spiels */
 
 /* Spielordner merken, Einstellung lesen und pruefen (andere Sprachen
  * nur mit ihren Dateien). Nach tm_settings_init aufrufen. */

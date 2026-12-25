@@ -386,7 +386,7 @@ static int rows(row_t* r) {
             g_disp.full ? T("Vollbildfenster", "Fullscreen window") : T("Fenster", "Window"));
         ROW(T("Aufl\xF6sung", "Resolution"), K_CHOICE, tm_menu_res_find(g_disp.w, g_disp.h), tm_menu_res_count() - 1,
             tm_menu_res_text(tm_menu_res_find(g_disp.w, g_disp.h)));
-        ROW(T("Grafik", "Graphics"), K_CHOICE, !g_disp.retro, 1, g_disp.retro ? "Retro" : T("Modern", "Modern"));
+        ROW(T("Grafik", "Graphics"), K_CHOICE, !g_disp.retro, 1, g_disp.retro ? T("Retro", "Retro") : T("Modern", "Modern"));
         ROW("VSync", K_CHOICE, g_disp.vsync, 1, on[g_disp.vsync]);
         ROW("FPS", K_CHOICE, rate_index(), g_rates - 1, rate_text());
         ROW(T("Helligkeit", "Brightness"), K_SLIDER, gamma_get(), g.gamma_max, NULL);

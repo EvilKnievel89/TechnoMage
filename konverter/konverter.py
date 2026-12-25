@@ -1,7 +1,7 @@
 """TechnoMage-Konverter: aus der eigenen CD oder Installation ein Spiel fuer heutige PCs.
 
 Aufruf: konverter.py QUELLE [--zweite QUELLE] [--ziel ORDNER] [--pruefen] [--kerne N] [--arbeit-behalten]
-                     [--sprache de|en]
+                     [--sprache de|en|fr|it|es]
 
 QUELLE ist der Ordner einer Installation, ein CD-Laufwerk oder ein CD-Image
 (ISO, BIN, CUE, IMG, MDF), oder ein Ordner mit mehreren Images. Fehlt dort etwas
@@ -49,7 +49,8 @@ EXE = 'TechnoMage.exe'
 ENTPACKT = 'a1201ab89542093b3ca312840fc44c216d62cdb6146e3ca3b29925ceac68ba1a'
 
 # Kopiert wird nur, was das Spiel braucht
-SPRACHEN = {'Eng': ('Englisch', 'English'), 'Ita': ('Italienisch', 'Italian')}     # wie in katalog/sprachen.json
+SPRACHEN = {'Eng': ('Englisch', 'English'), 'Fra': ('Franz\u00f6sisch', 'French'),         # wie in katalog/sprachen.json
+            'Ita': ('Italienisch', 'Italian'), 'Spa': ('Spanisch', 'Spanish')}
 ORDNER = ('Gfx', 'Lev', 'Rul', 'Sfx', 'Txt', 'Mov', 'Mus', 'Spc')
 EINSTELLUNG = 'TECHMAGE.CFG'            # gibt es nur, wenn der Spieler sie angelegt hat
 VERZICHTBAR = ('music.cfg', 'technomage.ico', 'handbuch.pdf', 'steuerung.pdf', 'readme.rtf')
@@ -140,34 +141,42 @@ class Bestand:
         if not any(EXE.lower() in k.namen for k in self.quellen):
             raise Abbruch(T('Auf dieser CD ist TechnoMage nicht zu finden.', 'TechnoMage was not found on this CD.'))
         # Weitere Sprachen, von denen alle Dateien da zu sein scheinen
-        self.sprachen = {s: d for s, d in q.sprachen().items()
-                         if all(any(True for _ in self.orte(n, v[0])) for n, v in d.items())}
+        sprachen = q.sprachen()
+        self.katalog = {**self.soll, **{n: v for d in sprachen.values() for n, v in d.items()}}
+        self.bekannt = {s for _, s in self.katalog.values() if s}
+        self.sprachen = {}
+        for s, d in sprachen.items():
+            da = {n: next(self.orte(n), None) for n in d}
+            if all(da.values()):        # Groesse, wo der Katalog keine nennt: wie gefunden
+                self.sprachen[s] = {n: (g or da[n][0].namen[da[n][1]], h) for n, (g, h) in d.items()}
 
-    def orte(self, name, groesse):
+    def orte(self, name):
         """(Quelle, Name dort) fuer alle Stellen, an denen die Datei liegen kann."""
         klein = name.lower()
+        groesse, summe = self.katalog[name]
         for k in ([self.gut[name]] if name in self.gut else self.quellen):
-            if klein in k.namen and (k.namen[klein] == groesse or k.art == 'ordner'):
+            if klein in k.namen and (k.namen[klein] == groesse or k.art == 'ordner' or not summe):
                 yield k, klein
             # Auf einer CD liegen Sprachausgabe und Bilder ihrer eigenen Sprache direkt in Spc und Gfx/Hi
-            *ordner, _, datei = klein.split('/') if '/' in klein else ('', '', klein)
+            *ordner, kuerzel, datei = klein.split('/') if '/' in klein else ('', '', klein)
             dort = '/'.join([*ordner, datei])
-            if ordner in (['spc'], ['gfx', 'hi']) and k.namen.get(dort) == groesse:
+            if ordner in (['spc'], ['gfx', 'hi']) and dort in k.namen and (
+                    k.namen[dort] == groesse if summe else 'txt/%s/globals.dlg' % kuerzel in k.namen):
                 yield k, dort
 
     def lies(self, name):
         """Inhalt aus der ersten Quelle, die ihn unbeschaedigt hat; sonst None."""
-        groesse, summe = self.alle()[name]
-        ersatz = None
-        for k, dort in self.orte(name, groesse):
+        summe, ersatz = self.katalog[name][1], None
+        for k, dort in self.orte(name):
             try:
                 d = k.fs.lies(dort)
             except q.Defekt:
                 continue
-            if q.summe(d) == summe:
+            ist = q.summe(d)            # ohne Pruefsumme: Aufbau richtig und nicht aus einer anderen Ausgabe
+            if ist == summe if summe else q.brauchbar(name, d) and ist not in self.bekannt:
                 self.gut[name] = k
                 return d
-            if k.art == 'ordner' and name != EXE and dort == name.lower() and ersatz is None:
+            if summe and k.art == 'ordner' and name != EXE and dort == name.lower() and ersatz is None:
                 ersatz = d              # in der Installation geaendert: so uebernehmen
         return ersatz
 
@@ -197,7 +206,7 @@ class Bestand:
 
         def eine(name):
             if not lesen:
-                return any(True for _ in self.orte(name, alle[name][0]))
+                return any(True for _ in self.orte(name))
             return self.lies(name) is not None
         with cf.ThreadPoolExecutor(4) as pool:
             for name, da in zip(alle, pool.map(eine, alle)):
@@ -219,7 +228,11 @@ class Bestand:
                          '%d damaged files are replaced from the other images.') % n)
         namen = [T(*SPRACHEN[s]) for s in self.sprachen]
         if namen:
-            aus.append(T('Auch auf %s spielbar.', 'Also playable in %s.') % T(' und ', ' and ').join(namen))
+            und = T(' und ', ' and ')
+            if sprache.aktuell == 'es' and namen[-1].startswith('i'):
+                und = ' e '             # y wird vor i zu e
+            liste = ', '.join(namen[:-1]) + und + namen[-1] if len(namen) > 1 else namen[0]
+            aus.append(T('Auch auf %s spielbar.', 'Also playable in %s.') % liste)
         return ' '.join(aus)
 
     def weitere(self):
@@ -241,14 +254,15 @@ def maengel(fehlt):
 def mangel(fehlt):
     n = len(fehlt)
     namen = ', '.join(fehlt[:6]) + (' \u2026' if n > 6 else '')
-    if sprache.englisch:
-        return ('%s missing or damaged: %s\n'
-                'Please provide a second source that has %s intact: an installation, the CD or another image.' % (
-                    'One file is' if n == 1 else '%d files are' % n, namen, 'it' if n == 1 else 'them'))
-    return ('%s oder besch\u00e4digt: %s\n'
-            'Bitte eine zweite Quelle angeben, in der %s heil %s: eine Installation, die CD oder ein anderes Image.' % (
-                'Eine Datei fehlt' if n == 1 else '%d Dateien fehlen' % n, namen,
-                'sie', 'ist' if n == 1 else 'sind'))
+    if n == 1:
+        return T('Eine Datei fehlt oder ist besch\u00e4digt: %s\n'
+                 'Bitte eine zweite Quelle angeben, in der sie heil ist: eine Installation, die CD oder ein anderes Image.',
+                 'One file is missing or damaged: %s\n'
+                 'Please provide a second source that has it intact: an installation, the CD or another image.') % namen
+    return T('%d Dateien fehlen oder sind besch\u00e4digt: %s\n'
+             'Bitte eine zweite Quelle angeben, in der sie heil sind: eine Installation, die CD oder ein anderes Image.',
+             '%d files are missing or damaged: %s\n'
+             'Please provide a second source that has them intact: an installation, the CD or another image.') % (n, namen)
 
 
 def laufwerk_optisch(pfad):
@@ -486,7 +500,7 @@ def main():
     ap.add_argument('--pruefen', action='store_true', help=T('nur nachsehen, ob die Quelle vollstaendig ist', 'only check whether the source is complete'))
     ap.add_argument('--kerne', type=int, help=T('gleichzeitige Aufgaben (Vorgabe: nach Prozessor und Speicher)', 'parallel tasks (default: by processor and memory)'))
     ap.add_argument('--arbeit-behalten', action='store_true', help=T('Zwischendateien nicht loeschen', 'keep intermediate files'))
-    ap.add_argument('--sprache', choices=('de', 'en'), help=T('Vorgabe: wie Windows', 'default: same as Windows'))
+    ap.add_argument('--sprache', choices=sprache.SPRACHEN, help=T('Vorgabe: wie Windows', 'default: same as Windows'))
     ap.add_argument('--maschine', action='store_true', help=argparse.SUPPRESS)
     ap.add_argument('--aufraeumen', action='store_true', help=argparse.SUPPRESS)
     a = ap.parse_args()

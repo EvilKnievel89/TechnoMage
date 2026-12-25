@@ -4,8 +4,10 @@ Alle Quellen sehen gleich aus: dateien() nennt Pfad (klein geschrieben, mit /)
 und Groesse, lies(pfad) liefert den Inhalt. katalog/dateien.json nennt zu jeder
 Datei der Heft-CD Groesse und SHA-256; damit faellt jede Beschaedigung auf.
 katalog/sprachen.json nennt ebenso Texte und Sprachausgabe anderer Sprachen; fuer
-Italienisch auch die Bilddateien der internationalen CDs (Gfx/Hi/Int), denn den
-Schriften der Heft-CD fehlen die Buchstaben mit Akzent. Verkaufsversionen dienen nur als Ersatz und fuer Sprachen; ihre
+Franzoesisch, Italienisch und Spanisch auch die Bilddateien der internationalen CDs (Gfx/Hi/Int), denn den
+Schriften der Heft-CD fehlen die Buchstaben mit Akzent. Von der franzoesischen und
+der spanischen CD sind keine Pruefsummen bekannt (null): Dort zaehlt der Aufbau
+der Dateien (brauchbar). Verkaufsversionen dienen nur als Ersatz und fuer Sprachen; ihre
 geschuetzte TechnoMage.exe wird nie gelesen.
 
 Der Leser fuer die InstallShield-Archive folgt TechnoMageRecomp,
@@ -361,8 +363,28 @@ def oeffnen(pfad):
     return [Quelle(pfad)]
 
 
+def brauchbar(name, d):
+    """Aufbau einer Sprachdatei ohne bekannte Pruefsumme. So sind alle 25 PCK und 27 DLG der bekannten Ausgaben aufgebaut."""
+    if len(d) < 8:
+        return False
+    if name.lower().endswith('.dlg'):           # Laenge, Anzahl, dann je Eintrag Schluessel und Text
+        return le32(d, 0) == len(d) - 8 and d[-1] == 0 and d.count(b'\0', 8) == 2 * le32(d, 4)
+    if name.lower().endswith('.pck'):           # Anzahl, je Eintrag Name[32], Lage, Laenge; dann lueckenlos die Klaenge
+        n, lage = le32(d, 0), 0
+        anfang = 4 + 40 * n
+        if not n or anfang > len(d):
+            return False
+        for e in range(4, anfang, 40):
+            if le32(d, e + 32) != lage or d[anfang + lage:anfang + lage + 4] != b'\xf8\xe2\xea\xeb':
+                return False
+            lage += le32(d, e + 36)
+        return anfang + lage == len(d)
+    seiten = le32(d, 0)                         # TPL: Anzahl, Seiten zu 256 x 256 x 2 Byte, Tabellen
+    return 0 < seiten < 256 and len(d) > 4 + seiten * 0x20000
+
+
 def sprachen():
-    """Sprache -> {Pfad im Spielordner: (Groesse, SHA-256)}"""
+    """Sprache -> {Pfad im Spielordner: (Groesse, SHA-256) oder (None, None)}"""
     with open(os.path.join(HIER, 'katalog', 'sprachen.json'), encoding='utf-8') as f:
         return {s: {n: tuple(v) for n, v in d.items()} for s, d in json.load(f).items()}
 

@@ -11,10 +11,10 @@ current Windows: high resolution, widescreen, crisp text, gamepad, new menus.
 **No game data is included here.** You need your own copy of TechnoMage.
 Status: prototype for Windows.
 
-> **Language:** The installer is in English unless your Windows is in German. The
-> game itself is based on a German edition. To play it in English or Italian,
-> you also need an image of the English or Italian retail version, see
-> [Playing in English or Italian](#playing-in-english-or-italian).
+> **Language:** The installer speaks English, French, German, Italian or Spanish,
+> depending on the language of Windows. The game itself is based on a German edition.
+> To play it in another language, you also need an image of that retail version, see
+> [Playing in another language](#playing-in-another-language).
 
 [For players](#for-players) · [For developers](#for-developers) · [License](#license)
 
@@ -33,12 +33,12 @@ entry. You do not need “Source code”. Nothing else has to be installed.
 - **TechnoMage 1.04**, the German full version from the SCREENFUN CD 03/2004: the
   CD, an image of it (`.iso`, `.bin`/`.cue`, `.img`, `.mdf`) or an installation.
   Other editions are detected and are not enough on their own.
-- **For English or Italian: an image of that retail version** (English 1.02). The
-  installer takes its text and speech. Retail versions (German 1.00 too) also
+- **For English, French, Italian or Spanish: an image of that retail version**. The
+  installer takes its text and speech. Retail versions (the German one too) also
   provide replacements for damaged files. Their copy-protected EXE is not used.
 - **Windows 10 or 11** (64-bit) and a graphics card with OpenGL 3.3. So far only
   Windows 11 has been tested.
-- **About 2 GB of free space** at the destination (2.3 GB with English and Italian), plus 0.4 GB on the drive with
+- **About 2 GB of free space** at the destination (2.6 GB with all five languages), plus 0.4 GB on the drive with
   the temp folder during installation.
 
 ## Installing
@@ -50,7 +50,7 @@ entry. You do not need “Source code”. Nothing else has to be installed.
    A check mark shows that the edition fits.
    If you have several images, put them into one folder and choose that folder: the
    installer finds the SCREENFUN CD by its checksum and takes whatever is missing or
-   damaged from the others, plus English and Italian.
+   damaged from the others, plus the other languages.
 3. **Choose the destination** and press “Install”.
 4. **Wait.** The game's code is translated on your computer. This takes 2 minutes
    on the development machine; older computers need longer.
@@ -78,11 +78,14 @@ brightness:
 
 ![Settings: the “Anzeige” (display) page](doku/bilder/einstellungen-anzeige.jpg)
 
-## Playing in English or Italian
+## Playing in another language
 
-If the English or Italian retail version was among the images when installing, switch the
+If the English, French, Italian or Spanish retail version was among the images when installing, switch the
 language under “Einstellungen” (settings) → “Spiel” (game) → “Sprache” (language).
 It takes effect after restarting the game.
+
+French and Spanish have not been tested with real CDs yet, only with recreated
+images. If you own one of them, feedback is welcome.
 
 ## Controls
 
@@ -179,7 +182,9 @@ python paket.py
 
 The result is `TechnoMage-Installer.exe`. The converter, Python and Zig are
 attached to the file in compressed form and unpacked to the temp folder on start.
-The language follows Windows; `--sprache de` or `--sprache en` sets it.
+The language follows Windows; `--sprache de|en|fr|it|es` sets it.
+The French, Italian and Spanish texts are in `src/setup/texte.h` and
+`konverter/texte.py`; `python konverter/pruefe_texte.py` checks for missing ones.
 
 ## Converter without a window
 
@@ -189,7 +194,7 @@ python konverter/konverter.py SOURCE --zweite SOURCE --ziel FOLDER
 
 `SOURCE` may also be a folder with several images. `--zweite` (second source) is only
 needed for damaged sources, `--ziel` is the
-destination, `--pruefen` only checks. `--sprache de|en` works here too.
+destination, `--pruefen` only checks. `--sprache de|en|fr|it|es` works here too.
 
 ---
 
