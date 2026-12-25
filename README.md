@@ -22,7 +22,8 @@ Stand: Prototyp für Windows.
 **[Zur Download-Seite](https://github.com/EvilKnievel89/TechnoMage/releases)** –
 dort beim neuesten Eintrag unter „Assets“ nur die Datei
 **`TechnoMage-Installer.exe`** laden. „Source code“ brauchst du nicht. Es muss
-nichts weiter installiert werden.
+nichts weiter installiert werden. Der Installer spricht Deutsch, auf nicht
+deutschem Windows Englisch.
 
 ## Was du brauchst
 
@@ -159,7 +160,8 @@ python paket.py
 ```
 
 Ergebnis ist `TechnoMage-Installer.exe`. Konverter, Python und Zig hängen gepackt
-an der Datei und werden beim Start in den Temp-Ordner entpackt.
+an der Datei und werden beim Start in den Temp-Ordner entpackt. Die Sprache folgt
+Windows; `--sprache de` oder `--sprache en` wählt sie fest.
 
 ## Konverter ohne Fenster
 
@@ -168,6 +170,7 @@ python konverter/konverter.py QUELLE --zweite QUELLE --ziel ORDNER
 ```
 
 `--zweite` ist nur bei beschädigten Quellen nötig, `--pruefen` prüft nur.
+`--sprache de|en` gilt auch hier.
 
 ---
 

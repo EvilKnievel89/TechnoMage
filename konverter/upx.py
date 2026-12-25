@@ -8,6 +8,8 @@ PE32, NRV2D mit 32-Bit-Puffer (Methode 5), Filter 0x26.
 import struct
 import zlib
 
+from sprache import T
+
 KOPF, SEKTION = 0xF8, 40
 
 
@@ -74,14 +76,14 @@ def nrv2d(src, laenge):
         n += (ab > 0x500) + 1
         von = len(dst) - ab
         if von < 0 or len(dst) + n > laenge:
-            raise Fehler('Daten beschaedigt')
+            raise Fehler(T('Daten beschaedigt', 'Data damaged'))
         if ab >= n:
             dst += dst[von:von + n]
         else:
             for i in range(n):
                 dst.append(dst[von + i])
     if pos != len(src) or len(dst) != laenge:
-        raise Fehler('Daten beschaedigt')
+        raise Fehler(T('Daten beschaedigt', 'Data damaged'))
     return dst
 
 
@@ -152,7 +154,7 @@ def relokationen(o, kopf, extra, rvamin):
     basis = le32(kopf, 52)
     fix, art = le32(o, extra), o[extra + 4]
     if art & 6:
-        raise Fehler('16-Bit-Relokationen')
+        raise Fehler(T('16-Bit-Relokationen', '16-bit relocations'))
     orte, pc = [], -4
     while o[fix]:
         d = o[fix]
@@ -186,17 +188,17 @@ def entpacken(datei):
     sekt = [struct.unpack_from('<III', datei, pe + KOPF + SEKTION * i + 12) for i in range(zahl)]
     ph = datei.find(b'UPX!', sekt[1][2] - 64, sekt[1][2] + 1024)
     if datei[pe + KOPF:pe + KOPF + 3] != b'UPX' or ph < 0:
-        raise Fehler('nicht mit UPX gepackt')
+        raise Fehler(T('nicht mit UPX gepackt', 'not packed with UPX'))
     version, form, methode = datei[ph + 4:ph + 7]
     if form != 9 or methode != 5 or datei[ph + 28] != 0x26 or version < 10:
-        raise Fehler('unbekannte UPX-Fassung')
+        raise Fehler(T('unbekannte UPX-Fassung', 'unknown UPX version'))
     u_pruef, c_pruef, u_len, c_len = struct.unpack_from('<4I', datei, ph + 8)
     gepackt = datei[ph + 32:ph + 32 + c_len]
     if zlib.adler32(gepackt) != c_pruef:
-        raise Fehler('Pruefsumme der gepackten Daten')
+        raise Fehler(T('Pruefsumme der gepackten Daten', 'checksum of the packed data'))
     o = nrv2d(gepackt, u_len)
     if zlib.adler32(o) != u_pruef:
-        raise Fehler('Pruefsumme der entpackten Daten')
+        raise Fehler(T('Pruefsumme der entpackten Daten', 'checksum of the unpacked data'))
 
     ab = le32(o, u_len - 4)
     kopf = bytearray(o[ab:ab + KOPF])

@@ -4,11 +4,12 @@
  * (konverter/konverter.py), der gepackt an dieser EXE haengt. Er laeuft
  * unsichtbar und meldet seinen Fortschritt zeilenweise (--maschine).
  *
- * TechnoMage-Installer.exe [--quelle PFAD] [--zweite PFAD] [--ziel ORDNER] [--los]
+ * TechnoMage-Installer.exe [--quelle PFAD] [--zweite PFAD] [--ziel ORDNER] [--los] [--sprache de|en]
  */
 #include "zeichnen.h"
 #include "nutzlast.h"
 #include "ressourcen.h"
+#include "sprache.h"
 #include <commdlg.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -18,9 +19,13 @@
 #include <thread>
 #include <vector>
 
+bool g_englisch;
+
 namespace {
-const wchar_t* const SCHRITT[] = { L"Spieldateien kopieren", L"Men\u00fcbilder und Schriften erzeugen",
-                                   L"Spielcode \u00fcbersetzen", L"Programm bauen", L"Spiel zusammenstellen" };
+const wchar_t* const SCHRITT[][2] = { { L"Spieldateien kopieren", L"Copying game files" },
+    { L"Men\u00fcbilder und Schriften erzeugen", L"Creating menu images and fonts" },
+    { L"Spielcode \u00fcbersetzen", L"Translating the game code" }, { L"Programm bauen", L"Building the program" },
+    { L"Spiel zusammenstellen", L"Assembling the game" } };
 enum { M_ZEILE = WM_APP + 1, M_ENDE, M_ENTPACKT };
 enum Seite { S_WAHL, S_LAUF, S_FERTIG, S_FEHLER };
 enum Knopf {
@@ -114,7 +119,7 @@ bool starten(const std::wstring& argumente, bool melden = true) {
     HANDLE err = CreateFileW((g_temp + L"\\fehler.txt").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, 0, nullptr);
     HANDLE nichts = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ, &sa, OPEN_EXISTING, 0, nullptr);
     std::wstring py = g_wurzel + L"\\konverter\\python\\python.exe";
-    std::wstring zeile = L"\"" + py + L"\" -X utf8 -B" + arg(g_wurzel + L"\\konverter\\konverter.py") + L" --maschine" + argumente;
+    std::wstring zeile = L"\"" + py + L"\" -X utf8 -B" + arg(g_wurzel + L"\\konverter\\konverter.py") + T(L" --maschine --sprache de", L" --maschine --sprache en") + argumente;
     STARTUPINFOW si = { sizeof si };
     si.dwFlags = STARTF_USESTDHANDLES;
     si.hStdInput = nichts, si.hStdOutput = schreiben, si.hStdError = err;
@@ -155,7 +160,7 @@ bool starten(const std::wstring& argumente, bool melden = true) {
 std::wstring quellen() { return arg(g_quelle) + (g_zweite.empty() ? L"" : L" --zweite" + arg(g_zweite)); }
 
 void nicht_gestartet() {
-    g_fehler = L"Der Konverter lie\u00df sich nicht starten. M\u00f6glicherweise blockiert ihn ein Virenscanner.";
+    g_fehler = T(L"Der Konverter lie\u00df sich nicht starten. M\u00f6glicherweise blockiert ihn ein Virenscanner.", L"The converter could not be started. A virus scanner may be blocking it.");
     g_seite = S_FEHLER;
 }
 
@@ -249,7 +254,7 @@ std::wstring dialog(bool ordner, const wchar_t* titel, const std::wstring& ab) {
     d->SetOptions(o | FOS_FORCEFILESYSTEM | (ordner ? FOS_PICKFOLDERS : FOS_FILEMUSTEXIST));
     d->SetTitle(titel);
     if (!ordner) {
-        const COMDLG_FILTERSPEC f[] = { { L"CD-Images", L"*.iso;*.bin;*.cue;*.img;*.mdf" }, { L"Alle Dateien", L"*.*" } };
+        const COMDLG_FILTERSPEC f[] = { { T(L"CD-Images", L"CD images"), L"*.iso;*.bin;*.cue;*.img;*.mdf" }, { T(L"Alle Dateien", L"All files"), L"*.*" } };
         d->SetFileTypes(2, f);
     }
     IShellItem* i = nullptr;
@@ -276,7 +281,7 @@ void verknuepfung(REFKNOWNFOLDERID wo, const wchar_t* probe) {
         SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&l)))) {
         l->SetPath((g_ziel + L"\\tm_recomp.exe").c_str());
         l->SetWorkingDirectory(g_ziel.c_str());
-        l->SetDescription(L"TechnoMage \u2013 Die R\u00fcckkehr der Ewigkeit");
+        l->SetDescription(T(L"TechnoMage \u2013 Die R\u00fcckkehr der Ewigkeit", L"TechnoMage \u2013 Return of Eternity"));
         if (gibt_es(g_ziel + L"\\TechnoMage.ico")) l->SetIconLocation((g_ziel + L"\\TechnoMage.ico").c_str(), 0);
         if (SUCCEEDED(l->QueryInterface(IID_PPV_ARGS(&f)))) {
             f->Save((n && n < MAX_PATH ? std::wstring(um) + probe : std::wstring(s) + L"\\TechnoMage.lnk").c_str(), TRUE);
@@ -343,7 +348,15 @@ void zeile(const std::wstring& z) {
     if (f[0] == L"Q") g_art = f[1];
     else if (f[0] == L"M") {
         g_fehlt = _wtoi(f[1].c_str());
-        bool klang = f[1] == f[2];
+        bool klang = f[1] == f[2], eine = g_fehlt == 1;
+        if (g_englisch) {
+            g_mangel = (eine ? std::wstring(L"One") : f[1]) + (klang ? L" sound file" : L" file") +
+                       (eine ? L" is missing or damaged. " : L"s are missing or damaged. ") +
+                       (!g_zweite.empty() ? L"The second source has no intact copy either."
+                        : eine ? L"It can be taken from a second source, such as an installation or the CD."
+                               : L"They can be taken from a second source, such as an installation or the CD.");
+            return;
+        }
         g_mangel = (g_fehlt == 1 ? std::wstring(L"Eine ") : f[1] + L" ") + (klang ? L"Klangdatei" : L"Datei") +
                    (g_fehlt == 1 ? L" fehlt oder ist besch\u00e4digt. " : klang ? L"en fehlen oder sind besch\u00e4digt. " : L"en fehlen oder sind besch\u00e4digt. ") +
                    (g_zweite.empty() ? L"Sie lassen sich aus einer zweiten Quelle erg\u00e4nzen, etwa einer Installation oder der CD."
@@ -363,7 +376,7 @@ void zeile(const std::wstring& z) {
 void lauf_beendet() {
     std::wstring warum = g_letzte;
     if (!g_fertig && warum.empty()) {           // abgestuerzt: Ende der Fehlerausgabe zeigen
-        warum = L"Der Konverter wurde unerwartet beendet.";
+        warum = T(L"Der Konverter wurde unerwartet beendet.", L"The converter ended unexpectedly.");
         HANDLE h = CreateFileW((g_temp + L"\\fehler.txt").c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
         if (h != INVALID_HANDLE_VALUE) {
             char b[401];
@@ -453,68 +466,71 @@ std::wstring gb(unsigned long long n) {
     wchar_t b[32];
     double g = (double)n / 1e9;
     swprintf(b, 32, g < 10 ? L"%.1f GB" : L"%.0f GB", g);
-    for (wchar_t* p = b; *p; p++) if (*p == L'.') *p = L',';
+    for (wchar_t* p = b; *p && !g_englisch; p++) if (*p == L'.') *p = L',';
     return b;
 }
 
 void seite_wahl() {
     tafel(64, 760, L"Installation");
     float y = 176, r = PX + 720;
-    z_text(L"Quelle", PX + 50, y, 44, 36, C_DIM);
-    float w = knopf(K_ORDNER, L"Ordner oder CD \u2026", r, y, 44, 32, RECHTS);
-    knopf(K_IMAGE, L"CD-Image \u2026", r - w - 38, y, 44, 32, RECHTS);
-    pfadfeld(g_quelle, L"CD, CD-Image oder installiertes Spiel", y + 50);
+    z_text(T(L"Quelle", L"Source"), PX + 50, y, 44, 36, C_DIM);
+    float w = knopf(K_ORDNER, T(L"Ordner oder CD \u2026", L"Folder or CD \u2026"), r, y, 44, 32, RECHTS);
+    knopf(K_IMAGE, T(L"CD-Image \u2026", L"CD image \u2026"), r - w - 38, y, 44, 32, RECHTS);
+    pfadfeld(g_quelle, T(L"CD, CD-Image oder installiertes Spiel", L"CD, CD image or installed game"), y + 50);
     y += 112;                                   // 288: Ergebnis der Pruefung, bis 432
     bool raum = true;
     if (!g_startfehler.empty()) z_absatz(g_startfehler, PX + 50, y, 670, 130, 24, C_GOLD);
     else if (g_quelle.empty())
-        z_absatz(L"Gebraucht wird die Vollversion 1.04 von der Heft-CD der SCREENFUN 03/2004. "
-                 L"Du kannst die Datei oder den Ordner auch auf dieses Fenster ziehen.", PX + 50, y, 670, 100, 24, C_DIM);
+        z_absatz(T(L"Gebraucht wird die Vollversion 1.04 von der Heft-CD der SCREENFUN 03/2004. "
+                   L"Du kannst die Datei oder den Ordner auch auf dieses Fenster ziehen.",
+                   L"You need the German full version 1.04 from the cover CD of SCREENFUN 03/2004. "
+                   L"You can also drag the file or folder onto this window."), PX + 50, y, 670, 100, 24, C_DIM);
     else if (g_prueft) {
         z_zahnrad(PX + 70, y + 20, 40, g_jetzt, 1);
-        z_absatz(g_bereit ? L"Die Quelle wird gepr\u00fcft \u2026" : L"Einen Moment, der Installer bereitet sich vor \u2026", PX + 104, y + 6, 600, 40, 24, C_TEXT);
+        z_absatz(g_bereit ? T(L"Die Quelle wird gepr\u00fcft \u2026", L"Checking the source \u2026") : T(L"Einen Moment, der Installer bereitet sich vor \u2026", L"One moment, the installer is getting ready \u2026"), PX + 104, y + 6, 600, 40, 24, C_TEXT);
         float f = g_bereit ? g_anteil : g_last.anteil.load();
         z_rechteck(PX + 104, y + 46, 616, 3, 0xFF5D4A36u);
         z_rechteck(PX + 104, y + 46, max(1.0f, 616 * f), 3, C_BRASS);
     } else if (g_gut) {
         z_linie(PX + 54, y + 20, PX + 62, y + 29, 4, C_GOLD);
         z_linie(PX + 62, y + 29, PX + 78, y + 9, 4, C_GOLD);
-        z_absatz(L"TechnoMage 1.04 gefunden (" + g_art + L")." + (g_zweite.empty() ? L"" : L" Zusammen mit der zweiten Quelle vollst\u00e4ndig:"), PX + 96, y + 4, 624, 64, 24, C_TEXT);
+        z_absatz(T(L"TechnoMage 1.04 gefunden (", L"TechnoMage 1.04 found (") + g_art + L")." +
+                 (g_zweite.empty() ? L"" : T(L" Zusammen mit der zweiten Quelle vollst\u00e4ndig:", L" Complete together with the second source:")), PX + 96, y + 4, 624, 64, 24, C_TEXT);
         if (!g_zweite.empty()) z_pfad(g_zweite, PX + 96, y + 66, 624, 34, 22, C_DIM);
     } else {
         z_absatz(g_mangel, PX + 50, y, 670, g_fehlt ? 98.0f : 156.0f, 24, C_GOLD);
         if (g_fehlt) {
-            z_text(L"Zweite Quelle", PX + 50, y + 100, 40, 30, C_DIM);
-            w = knopf(K_ORDNER2, L"Ordner oder CD \u2026", r, y + 100, 40, 30, RECHTS);
-            knopf(K_IMAGE2, L"CD-Image \u2026", r - w - 34, y + 100, 40, 30, RECHTS);
+            z_text(T(L"Zweite Quelle", L"Second source"), PX + 50, y + 100, 40, 30, C_DIM);
+            w = knopf(K_ORDNER2, T(L"Ordner oder CD \u2026", L"Folder or CD \u2026"), r, y + 100, 40, 30, RECHTS);
+            knopf(K_IMAGE2, T(L"CD-Image \u2026", L"CD image \u2026"), r - w - 34, y + 100, 40, 30, RECHTS);
         }
     }
     y = 452;
-    z_text(L"Ziel", PX + 50, y, 44, 36, C_DIM);
-    knopf(K_ZIEL, L"\u00c4ndern \u2026", r, y, 44, 32, RECHTS);
+    z_text(T(L"Ziel", L"Destination"), PX + 50, y, 44, 36, C_DIM);
+    knopf(K_ZIEL, T(L"\u00c4ndern \u2026", L"Change \u2026"), r, y, 44, 32, RECHTS);
     pfadfeld(g_ziel, L"", y + 50);
     static unsigned long long platz;            // nicht in jedem Bild das Laufwerk fragen
     static DWORD zuletzt;
     static std::wstring fuer;
     if (fuer != g_ziel || g_jetzt - zuletzt > 2000) { platz = frei(g_ziel); zuletzt = g_jetzt; fuer = g_ziel; }
     raum = platz > g_platz;
-    z_absatz(L"Ben\u00f6tigt " + gb(g_platz) + L", frei sind " + gb(platz) + L".", PX + 50, y + 110, 670, 34, 24, raum ? C_DIM : C_GOLD);
-    haken(K_DESKTOP, g_desktop, L"Verkn\u00fcpfung auf dem Desktop", 612);
-    haken(K_START, g_menue, L"Eintrag im Startmen\u00fc", 658);
+    z_absatz(T(L"Ben\u00f6tigt ", L"Needs ") + gb(g_platz) + T(L", frei sind ", L", available: ") + gb(platz) + L".", PX + 50, y + 110, 670, 34, 24, raum ? C_DIM : C_GOLD);
+    haken(K_DESKTOP, g_desktop, T(L"Verkn\u00fcpfung auf dem Desktop", L"Shortcut on the desktop"), 612);
+    haken(K_START, g_menue, T(L"Eintrag im Startmen\u00fc", L"Entry in the Start menu"), 658);
     z_rechteck(PX + 50, 728, 670, 1, ALPHA(C_BRASS, .6f));
-    knopf(K_ENDE, L"Beenden", PX + 50, 749, 43, 36, LINKS);
-    knopf(K_LOS, L"Installieren", PX + 706, 749, 43, 36, RECHTS, g_gut && raum);
+    knopf(K_ENDE, T(L"Beenden", L"Quit"), PX + 50, 749, 43, 36, LINKS);
+    knopf(K_LOS, T(L"Installieren", L"Install"), PX + 706, 749, 43, 36, RECHTS, g_gut && raum);
 }
 
 void seite_lauf() {
-    tafel(64, 760, L"Installation l\u00e4uft");
+    tafel(64, 760, T(L"Installation l\u00e4uft", L"Installing"));
     float y = 186;
     for (int i = 0; i < 5; i++, y += 58) {
         bool jetzt = i + 1 == g_schritt, war = i + 1 < g_schritt;
         if (jetzt) { z_verlauf(PX + 27, y, 716, 54, 0x6B965FFFu, 0x0F965FFFu); z_rechteck(PX + 27, y, 4, 54, C_GOLD); z_zahnrad(PX + 72, y + 27, 40, g_jetzt, 1); }
         if (war) { z_linie(PX + 62, y + 28, PX + 69, y + 36, 3.6f, C_BRASS); z_linie(PX + 69, y + 36, PX + 83, y + 18, 3.6f, C_BRASS); }
         if (!war && !jetzt) z_rechteck(PX + 69, y + 24, 7, 7, C_OFF);
-        z_text(SCHRITT[i], PX + 112, y, 54, 36, jetzt ? C_GOLD : war ? C_TEXT : C_OFF);
+        z_text(T(SCHRITT[i][0], SCHRITT[i][1]), PX + 112, y, 54, 36, jetzt ? C_GOLD : war ? C_TEXT : C_OFF);
     }
     // Balken wie die Regler der Einstellungen, nur groesser
     g_gezeigt += (g_anteil - g_gezeigt) * .15f;
@@ -528,36 +544,37 @@ void seite_lauf() {
         z_rechteck(PX + 55 + 660 * f - 2, y + 2, 3, 26, C_GOLD);
     }
     wchar_t t[80];
-    swprintf(t, 80, L"%d %%", (int)(f * 100));
+    swprintf(t, 80, T(L"%d %%", L"%d%%"), (int)(f * 100));
     z_text(t, PX + 720, y + 42, 50, 40, C_TEXT, RECHTS);
     float s = (float)(g_jetzt - g_beginn) / 1000.0f;
     static float rest;                          // nur alle paar Sekunden neu, sonst springt die Zahl
     static DWORD zuletzt;
     if (g_jetzt - zuletzt > 3000 || g_jetzt < zuletzt) { rest = g_anteil > .01f ? s / g_anteil * (1 - g_anteil) : 0; zuletzt = g_jetzt; }
-    std::wstring r = L"Das dauert einige Minuten.";
+    std::wstring r = T(L"Das dauert einige Minuten.", L"This takes a few minutes.");
     if (g_anteil > .15f && s > 10) {
         int m = (int)(rest / 60 + .6f);
-        r = m < 1 ? L"Gleich fertig" : m == 1 ? L"Noch etwa eine Minute" : L"Noch etwa " + std::to_wstring(m) + L" Minuten";
+        r = m < 1 ? T(L"Gleich fertig", L"Almost done") : m == 1 ? T(L"Noch etwa eine Minute", L"About one minute left")
+            : T(L"Noch etwa ", L"About ") + std::to_wstring(m) + T(L" Minuten", L" minutes left");
     }
     z_text(r, PX + 50, y + 42, 50, 32, C_DIM);
-    z_absatz(L"Der Code des Spiels wird auf deinem Rechner f\u00fcr heutiges Windows \u00fcbersetzt. Du kannst so lange weiterarbeiten.",
+    z_absatz(T(L"Der Code des Spiels wird auf deinem Rechner f\u00fcr heutiges Windows \u00fcbersetzt. Du kannst so lange weiterarbeiten.", L"The game's code is being translated for current Windows on your computer. You can keep working in the meantime."),
              PX + 50, 640, 670, 70, 23, C_DIM);
     z_rechteck(PX + 50, 728, 670, 1, ALPHA(C_BRASS, .6f));
     if (g_frage) {
-        z_text(L"Wirklich abbrechen?", PX + 50, 749, 43, 34, C_GOLD);
-        float w = knopf(K_NEIN, L"Nein", PX + 706, 749, 43, 36, RECHTS);
-        knopf(K_JA, L"Ja", PX + 706 - w - 50, 749, 43, 36, RECHTS);
-    } else knopf(K_ABBRUCH, L"Abbrechen", PX + 706, 749, 43, 36, RECHTS);
+        z_text(T(L"Wirklich abbrechen?", L"Really cancel?"), PX + 50, 749, 43, 34, C_GOLD);
+        float w = knopf(K_NEIN, T(L"Nein", L"No"), PX + 706, 749, 43, 36, RECHTS);
+        knopf(K_JA, T(L"Ja", L"Yes"), PX + 706 - w - 50, 749, 43, 36, RECHTS);
+    } else knopf(K_ABBRUCH, T(L"Abbrechen", L"Cancel"), PX + 706, 749, 43, 36, RECHTS);
 }
 
 void seite_fertig() {
     // unten frei wie im Hauptmenue
-    const wchar_t* const t[] = { L"Spielen", L"Ordner \u00f6ffnen", L"Beenden" };
+    const wchar_t* const t[] = { T(L"Spielen", L"Play"), T(L"Ordner \u00f6ffnen", L"Open folder"), T(L"Beenden", L"Quit") };
     const int id[] = { K_SPIELEN, K_OEFFNEN, K_ENDE };
     const float rechts = 1842;
-    z_schein(L"TechnoMage ist installiert", rechts, 380, 70, 52, 0xE6000000u, RECHTS);
-    z_schein(L"TechnoMage ist installiert", rechts, 380, 70, 52, 0xE6000000u, RECHTS);
-    z_text(L"TechnoMage ist installiert", rechts, 380, 70, 52, C_GOLD, RECHTS);
+    z_schein(T(L"TechnoMage ist installiert", L"TechnoMage is installed"), rechts, 380, 70, 52, 0xE6000000u, RECHTS);
+    z_schein(T(L"TechnoMage ist installiert", L"TechnoMage is installed"), rechts, 380, 70, 52, 0xE6000000u, RECHTS);
+    z_text(T(L"TechnoMage ist installiert", L"TechnoMage is installed"), rechts, 380, 70, 52, C_GOLD, RECHTS);
     bool eins = false;
     for (int i : id) eins |= g_maus == i || (g_tab && g_fokus == i);
     float y = 1080 - 262 - 88 * 3;
@@ -580,11 +597,11 @@ void seite_fertig() {
 }
 
 void seite_fehler() {
-    tafel(64, 760, L"Das hat nicht geklappt");
+    tafel(64, 760, T(L"Das hat nicht geklappt", L"That did not work"));
     z_absatz(g_fehler, PX + 50, 190, 670, 500, 27, C_TEXT);
     z_rechteck(PX + 50, 728, 670, 1, ALPHA(C_BRASS, .6f));
-    knopf(K_ENDE, L"Beenden", PX + 50, 749, 43, 36, LINKS);
-    knopf(K_ZURUECK, L"Zur\u00fcck", PX + 706, 749, 43, 36, RECHTS);
+    knopf(K_ENDE, T(L"Beenden", L"Quit"), PX + 50, 749, 43, 36, LINKS);
+    knopf(K_ZURUECK, T(L"Zur\u00fcck", L"Back"), PX + 706, 749, 43, 36, RECHTS);
 }
 
 void malen(HDC dc) {
@@ -623,14 +640,14 @@ void schliessen() {
 void druecken(int id) {
     switch (id) {
     case K_IMAGE: case K_IMAGE2:
-        quelle_setzen(dialog(false, L"CD-Image von TechnoMage w\u00e4hlen", g_quelle), id == K_IMAGE2);
+        quelle_setzen(dialog(false, T(L"CD-Image von TechnoMage w\u00e4hlen", L"Choose a CD image of TechnoMage"), g_quelle), id == K_IMAGE2);
         break;
     case K_ORDNER: case K_ORDNER2:
-        quelle_setzen(dialog(true, L"Ordner der Installation oder CD-Laufwerk w\u00e4hlen", g_quelle), id == K_ORDNER2);
+        quelle_setzen(dialog(true, T(L"Ordner der Installation oder CD-Laufwerk w\u00e4hlen", L"Choose the installation folder or CD drive"), g_quelle), id == K_ORDNER2);
         break;
     case K_ZIEL:
         if (g_angefangen) aufraeumen();
-        ziel_setzen(dialog(true, L"Wohin soll TechnoMage?", g_ziel)); break;
+        ziel_setzen(dialog(true, T(L"Wohin soll TechnoMage?", L"Where should TechnoMage go?"), g_ziel)); break;
     case K_DESKTOP: g_desktop = !g_desktop; break;
     case K_START: g_menue = !g_menue; break;
     case K_LOS: los(); break;
@@ -758,8 +775,9 @@ LRESULT CALLBACK fenster(HWND h, UINT m, WPARAM w, LPARAM l) {
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int zeigen) {
     SetDllDirectoryW(L"");                      // keine DLLs aus dem Downloadordner
+    g_englisch = PRIMARYLANGID(GetUserDefaultUILanguage()) != LANG_GERMAN;
     (void)CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (!z_start(inst)) { MessageBoxW(nullptr, L"Die Anzeige lie\u00df sich nicht starten.", L"TechnoMage", MB_ICONERROR); return 1; }
+    if (!z_start(inst)) { MessageBoxW(nullptr, T(L"Die Anzeige lie\u00df sich nicht starten.", L"The display could not be started."), L"TechnoMage", MB_ICONERROR); return 1; }
     wchar_t p[32768];
     GetModuleFileNameW(nullptr, p, 32768);
     g_exe = p;
@@ -774,13 +792,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int zeigen) {
         else if (i + 1 < n && s == L"--quelle") g_quelle = a[++i];
         else if (i + 1 < n && s == L"--zweite") g_zweite = a[++i];
         else if (i + 1 < n && s == L"--ziel") ziel = a[++i];
+        else if (i + 1 < n && s == L"--sprache") g_englisch = wcscmp(a[++i], L"de") != 0;
         else if (s[0] != L'-') g_quelle = s;    // auf das Symbol gezogen
     }
     LocalFree(a);
     if (g_quelle.empty()) g_quelle = cd_suchen();
     wchar_t win[MAX_PATH] = L"C:\\";
     GetWindowsDirectoryW(win, MAX_PATH);
-    ziel_setzen(ziel.empty() ? std::wstring(win, 3) + L"Spiele\\TechnoMage" : ziel);
+    ziel_setzen(ziel.empty() ? std::wstring(win, 3) + T(L"Spiele\\TechnoMage", L"Games\\TechnoMage") : ziel);
 
     WNDCLASSEXW k = { sizeof k, CS_DROPSHADOW, fenster, 0, 0, inst, LoadIconW(inst, MAKEINTRESOURCEW(R_SYMBOL)), nullptr, nullptr, nullptr,
                       L"TechnoMageInstaller", (HICON)LoadImageW(inst, MAKEINTRESOURCEW(R_SYMBOL), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0) };
@@ -788,7 +807,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int zeigen) {
     // 1280 x 720 bei 96 DPI, hoechstens 90 % des Bildschirms, auf dem der Zeiger ist
     POINT z;
     GetCursorPos(&z);
-    HWND f = CreateWindowExW(0, k.lpszClassName, L"TechnoMage-Installer", WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU, z.x, z.y, 64, 36, nullptr, nullptr, inst, nullptr);
+    HWND f = CreateWindowExW(0, k.lpszClassName, T(L"TechnoMage-Installer", L"TechnoMage Installer"), WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU, z.x, z.y, 64, 36, nullptr, nullptr, inst, nullptr);
     MONITORINFO mi = { sizeof mi };
     GetMonitorInfoW(MonitorFromPoint(z, MONITOR_DEFAULTTONEAREST), &mi);
     float dpi = (float)GetDpiForWindow(f) / 96.0f;
@@ -809,7 +828,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int zeigen) {
     } else if (gibt_es(neben + L"\\konverter\\python\\python.exe")) {
         g_wurzel = neben;                       // beim Entwickeln: Konverter liegt daneben
         g_bereit = true;
-    } else g_startfehler = L"Das Installationsprogramm ist unvollst\u00e4ndig. Bitte lade es noch einmal herunter.";
+    } else g_startfehler = T(L"Das Installationsprogramm ist unvollst\u00e4ndig. Bitte lade es noch einmal herunter.", L"The installer is incomplete. Please download it again.");
     if (g_startfehler.empty()) pruefen();
     ShowWindow(f, zeigen);
 

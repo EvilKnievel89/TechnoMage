@@ -11,8 +11,9 @@ current Windows: high resolution, widescreen, crisp text, gamepad, new menus.
 **No game data is included here.** You need your own copy of TechnoMage.
 Status: prototype for Windows.
 
-> **Language:** Only the German edition is supported. The installer, the game's
-> text and its voices are in German.
+> **Language:** The installer is in English unless your Windows is in German. Only
+> the German edition of the game is supported, so its menus, text and voices are in
+> German.
 
 [For players](#for-players) · [For developers](#for-developers) · [License](#license)
 
@@ -41,17 +42,17 @@ entry. You do not need “Source code”. Nothing else has to be installed.
 
 1. **Start `TechnoMage-Installer.exe`.** The file is not signed, so Windows may
    show a warning on first start. The checksum (SHA-256) is on the download page.
-2. **Choose the source:** “CD-Image …” (CD image) or “Ordner oder CD …” (folder
-   or CD), or drag the file or folder onto the window. The installer finds an
-   inserted or mounted CD by itself. A check mark shows that the edition fits.
-3. **Choose the destination** (“Ziel”) and press “Installieren”.
+2. **Choose the source:** “CD image …” or “Folder or CD …”, or drag the file or
+   folder onto the window. The installer finds an inserted or mounted CD by itself.
+   A check mark shows that the edition fits.
+3. **Choose the destination** and press “Install”.
 4. **Wait.** The game's code is translated on your computer. This takes 2 minutes
    on the development machine; older computers need longer.
 5. **Play:** use the shortcut on the desktop or in the Start menu.
 
 | Choosing source and destination | Installation in progress |
 |---|---|
-| ![Installer: choosing source and destination](doku/bilder/installer-auswahl.jpg) | ![Installer: progress](doku/bilder/installer-fortschritt.jpg) |
+| ![Installer: choosing source and destination](doku/bilder/installer-auswahl.en.jpg) | ![Installer: progress](doku/bilder/installer-fortschritt.en.jpg) |
 
 The CD, image or original folder is only read, never changed.
 
@@ -130,7 +131,7 @@ input and menus.
 Steps: verify checksums → copy files → create menu images and fonts from the game
 files → unpack `TechnoMage.exe` and translate it to C → build `spielcode.dll`.
 
-Source comments and messages are in German.
+Source comments are in German.
 
 ## Layout
 
@@ -166,6 +167,7 @@ python paket.py
 
 The result is `TechnoMage-Installer.exe`. The converter, Python and Zig are
 attached to the file in compressed form and unpacked to the temp folder on start.
+The language follows Windows; `--sprache de` or `--sprache en` sets it.
 
 ## Converter without a window
 
@@ -174,7 +176,7 @@ python konverter/konverter.py SOURCE --zweite SOURCE --ziel FOLDER
 ```
 
 `--zweite` (second source) is only needed for damaged sources, `--ziel` is the
-destination, `--pruefen` only checks.
+destination, `--pruefen` only checks. `--sprache de|en` works here too.
 
 ---
 

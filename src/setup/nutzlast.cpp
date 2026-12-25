@@ -1,5 +1,6 @@
 /* Entpackt die an die EXE gehaengten Dateien (nutzlast.h), je Kern ein Block. */
 #include "nutzlast.h"
+#include "sprache.h"
 #include <compressapi.h>
 #include <cstdint>
 #include <cstring>
@@ -65,7 +66,10 @@ bool fuss(HANDLE f, Fuss& u) {
            lesen(f, g.QuadPart - sizeof u, &u, sizeof u) && !memcmp(u.marke, "TMSETUP1", 8);
 }
 
-const wchar_t* const KAPUTT = L"Das Installationsprogramm ist unvollst\u00e4ndig oder besch\u00e4digt. Bitte lade es noch einmal herunter.";
+const wchar_t* kaputt() {
+    return T(L"Das Installationsprogramm ist unvollst\u00e4ndig oder besch\u00e4digt. Bitte lade es noch einmal herunter.",
+             L"The installer is incomplete or damaged. Please download it again.");
+}
 }
 
 bool Nutzlast::vorhanden(const std::wstring& exe) {
@@ -88,13 +92,13 @@ bool Nutzlast::entpacken(const std::wstring& exe, const std::wstring& ziel) {
         if (warum) fehler = warum;
         return !warum;
     };
-    if (f == INVALID_HANDLE_VALUE || !fuss(f, u) || u.laenge < 8 || u.laenge > 1u << 26) return ende(KAPUTT);
+    if (f == INVALID_HANDLE_VALUE || !fuss(f, u) || u.laenge < 8 || u.laenge > 1u << 26) return ende(kaputt());
     roh.resize((size_t)u.laenge);
-    if (!lesen(f, u.lage, roh.data(), (uint32_t)u.laenge) || crc32(roh.data(), roh.size()) != u.crc) return ende(KAPUTT);
+    if (!lesen(f, u.lage, roh.data(), (uint32_t)u.laenge) || crc32(roh.data(), roh.size()) != u.crc) return ende(kaputt());
     uint32_t n;
     memcpy(&n, roh.data(), 4);                      // entpackte Laenge des Verzeichnisses
     roh.erase(roh.begin(), roh.begin() + 4);
-    if (n > 1u << 26 || !auspacken(roh, v, n)) return ende(KAPUTT);
+    if (n > 1u << 26 || !auspacken(roh, v, n)) return ende(kaputt());
 
     size_t p = 0;
     bool gut = true;
@@ -110,7 +114,7 @@ bool Nutzlast::entpacken(const std::wstring& exe, const std::wstring& ziel) {
         uint16_t l;
         zahl(d.laenge);
         zahl(l);
-        if (p + l > v.size()) return ende(KAPUTT);
+        if (p + l > v.size()) return ende(kaputt());
         d.name.resize(l);
         d.name.resize(MultiByteToWideChar(CP_UTF8, 0, (const char*)&v[p], l, &d.name[0], l));
         p += l;
@@ -133,12 +137,12 @@ bool Nutzlast::entpacken(const std::wstring& exe, const std::wstring& ziel) {
         if (b.gepackt > 1u << 28 || b.laenge > 1u << 28) gut = false;
         bloecke.push_back(b);
     }
-    if (!gut || ab != gesamt) return ende(KAPUTT);
+    if (!gut || ab != gesamt) return ende(kaputt());
 
     ULARGE_INTEGER frei;
     CreateDirectoryW(ziel.c_str(), nullptr);
     if (GetDiskFreeSpaceExW(ziel.c_str(), &frei, nullptr, nullptr) && frei.QuadPart < gesamt + (64u << 20))
-        return ende(L"Auf dem Laufwerk f\u00fcr tempor\u00e4re Dateien ist zu wenig Platz (gebraucht werden 500 MB).");
+        return ende(T(L"Auf dem Laufwerk f\u00fcr tempor\u00e4re Dateien ist zu wenig Platz (gebraucht werden 500 MB).", L"There is not enough space on the drive for temporary files (500 MB are needed)."));
     std::set<std::wstring> ordner;
     for (auto& d : dateien)
         for (size_t k = d.name.find(L'\\'); k != std::wstring::npos; k = d.name.find(L'\\', k + 1))
@@ -180,8 +184,8 @@ bool Nutzlast::entpacken(const std::wstring& exe, const std::wstring& ziel) {
     for (unsigned i = 0; i < (k < 2 ? 1 : k > 8 ? 6 : k - 1); i++) faeden.emplace_back(arbeiter);
     for (auto& t : faeden) t.join();
     if (halt) return ende(L"");
-    if (schlecht == 1) return ende(KAPUTT);
-    if (schlecht) return ende(L"Die Dateien des Installationsprogramms lie\u00dfen sich nicht im Ordner f\u00fcr tempor\u00e4re Dateien ablegen.");
+    if (schlecht == 1) return ende(kaputt());
+    if (schlecht) return ende(T(L"Die Dateien des Installationsprogramms lie\u00dfen sich nicht im Ordner f\u00fcr tempor\u00e4re Dateien ablegen.", L"The installer's files could not be written to the folder for temporary files."));
     // leere Dateien am Ende gehoeren zu keinem Block
     for (auto& d : dateien)
         if (!d.laenge) {

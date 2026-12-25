@@ -16,6 +16,8 @@ import struct
 import threading
 import zlib
 
+from sprache import T
+
 HIER = os.path.dirname(os.path.abspath(__file__))
 IMAGES = ('.iso', '.bin', '.img', '.mdf', '.cue')
 
@@ -79,13 +81,13 @@ class Image:
                 m = re.search(r'FILE\s+"?(.+?)"?\s+BINARY', f.read(), re.I)
             pfad = os.path.join(os.path.dirname(pfad), m.group(1)) if m else pfad
         if not os.path.isfile(pfad):
-            raise Abbruch('Die Image-Datei fehlt:\n%s' % pfad)
+            raise Abbruch(T('Die Image-Datei fehlt:\n%s', 'The image file is missing:\n%s') % pfad)
         self.f, self.schloss = open(pfad, 'rb'), threading.Lock()
         for self.sektor, self.kopf in ((2048, 0), (2352, 16), (2352, 24), (2448, 16), (2448, 24)):
             if self.sektoren(16, 6)[1:6] == b'CD001':
                 break
         else:
-            raise Abbruch('Das ist kein lesbares CD-Image:\n%s' % pfad)
+            raise Abbruch(T('Das ist kein lesbares CD-Image:\n%s', 'This is not a readable CD image:\n%s') % pfad)
         self.d = {}
         self._verzeichnis()
 
@@ -119,7 +121,7 @@ class Image:
             if d[0] == 2 and d[88:91] in (b'%/@', b'%/C', b'%/E'):
                 wurzel, joliet = d[156:190], True
         if wurzel is None:
-            raise Abbruch('Das CD-Image hat kein Inhaltsverzeichnis.')
+            raise Abbruch(T('Das CD-Image hat kein Inhaltsverzeichnis.', 'The CD image has no table of contents.'))
         gesehen = set()
 
         def lauf(ab, laenge, vor):
@@ -149,7 +151,7 @@ class Image:
         ab, laenge = self.d[name]
         b = self.sektoren(ab, laenge)
         if len(b) != laenge:
-            raise Defekt('Image zu kurz')
+            raise Defekt(T('Image zu kurz', 'Image too short'))
         return b
 
 
@@ -163,15 +165,17 @@ class Archiv:
         self.fs, self.d, self.baende, self.schloss = fs, {}, {}, threading.Lock()
         h = self.h = fs.lies('data1.hdr')
         if len(h) < 0x200 or h[:4] != b'ISc(':
-            raise Abbruch('Das Installationsarchiv der CD (data1.hdr) ist nicht lesbar.')
+            raise Abbruch(T('Das Installationsarchiv der CD (data1.hdr) ist nicht lesbar.', "The CD's installation archive (data1.hdr) is not readable."))
         v = le32(h, 4)
         if (v >> 24 == 1 and v >> 12 & 15 or 0) not in (6, 7):
-            raise Abbruch('Diese CD kennt der Installer nicht.\n'
-                          'Er braucht die Heft-CD der SCREENFUN 03/2004 (TechnoMage 1.04).')
+            raise Abbruch(T('Diese CD kennt der Installer nicht.\n'
+                            'Er braucht die Heft-CD der SCREENFUN 03/2004 (TechnoMage 1.04).',
+                            'The installer does not know this CD.\n'
+                            'It needs the cover CD of SCREENFUN 03/2004 (German TechnoMage 1.04).'))
         try:
             self._verzeichnis()
         except (struct.error, IndexError, ValueError):
-            raise Abbruch('Das Installationsarchiv der CD (data1.hdr) ist beschaedigt.')
+            raise Abbruch(T('Das Installationsarchiv der CD (data1.hdr) ist besch\u00e4digt.', "The CD's installation archive (data1.hdr) is damaged."))
 
     def _verzeichnis(self):
         h = self.h
@@ -204,10 +208,10 @@ class Archiv:
             if nr not in self.baende:
                 name = 'data%d.cab' % nr
                 if name not in self.fs.dateien():
-                    raise Defekt(name + ' fehlt')
+                    raise Defekt(name + T(' fehlt', ' is missing'))
                 b = self.fs.lies(name)
                 if b[:4] != b'ISc(':
-                    raise Defekt(name + ' ist beschaedigt')
+                    raise Defekt(name + T(' ist besch\u00e4digt', ' is damaged'))
                 self.baende[nr] = (b, (le32(b, 0x1c), le32(b, 0x20), le64(b, 0x24), le64(b, 0x34),
                                        le64(b, 0x3c), le64(b, 0x4c)))
             return self.baende[nr]
@@ -226,10 +230,10 @@ class Archiv:
             elif erster:
                 o, n = ab, soll
             else:
-                raise Defekt('Fortsetzung fehlt')
+                raise Defekt(T('Fortsetzung fehlt', 'Continuation is missing'))
             stueck = b[o:o + min(n, soll - len(roh))]
             if not stueck:
-                raise Defekt('Archiv zu kurz')
+                raise Defekt(T('Archiv zu kurz', 'Archive too short'))
             roh += stueck
             band, erster = band + 1, False
         if art & 2:
@@ -242,10 +246,10 @@ class Archiv:
                     aus.append(zlib.decompressobj(-15).decompress(bytes(roh[p + 2:p + 2 + n])))
                     p += 2 + n
             except (zlib.error, struct.error):
-                raise Defekt('Archivdaten beschaedigt')
+                raise Defekt(T('Archivdaten besch\u00e4digt', 'Archive data damaged'))
             roh = b''.join(aus)
         if len(roh) != gross or hashlib.md5(roh).digest() != h[q + 0x1a:q + 0x2a]:
-            raise Defekt('falsche Pruefsumme im Archiv')
+            raise Defekt(T('falsche Pr\u00fcfsumme im Archiv', 'wrong checksum in the archive'))
         return bytes(roh)
 
 
@@ -277,9 +281,9 @@ class Quelle:
             elif os.path.isdir(pfad):
                 self._ordner(pfad)
             else:
-                raise Abbruch('Das gibt es nicht (mehr):\n%s' % pfad)
+                raise Abbruch(T('Das gibt es nicht (mehr):\n%s', 'This does not exist (any more):\n%s') % pfad)
         except (OSError, Defekt) as e:
-            raise Abbruch('Die Quelle ist nicht lesbar:\n%s\n%s' % (pfad, getattr(e, 'strerror', None) or e))
+            raise Abbruch(T('Die Quelle ist nicht lesbar:\n%s\n%s', 'The source is not readable:\n%s\n%s') % (pfad, getattr(e, 'strerror', None) or e))
         self.namen = self.fs.dateien()
 
     def _ordner(self, pfad):
@@ -292,7 +296,7 @@ class Quelle:
             # Ordner mit einem Image darin; BIN und CUE gehoeren zusammen
             images = [f for n, f in sorted(namen.items()) if n.endswith(IMAGES[:-1])]
             if len(images) != 1:
-                raise Abbruch('Hier liegt weder TechnoMage noch ein einzelnes CD-Image:\n%s' % pfad)
+                raise Abbruch(T('Hier liegt weder TechnoMage noch ein einzelnes CD-Image:\n%s', 'There is neither TechnoMage nor a single CD image here:\n%s') % pfad)
             self.pfad = os.path.join(pfad, images[0])
             self.art, self.fs = 'image', self._cd(Image(self.pfad))
 
@@ -303,10 +307,10 @@ class Quelle:
             return HeftCD(fs)
         if 'technomage.exe' in namen:           # Image einer Installation
             return fs
-        raise Abbruch('Auf dieser CD ist TechnoMage nicht zu finden.')
+        raise Abbruch(T('Auf dieser CD ist TechnoMage nicht zu finden.', 'TechnoMage was not found on this CD.'))
 
     def text(self):
-        return {'ordner': 'Installierter Spielordner', 'cd': 'CD', 'image': 'CD-Image'}[self.art]
+        return {'ordner': T('Installierter Spielordner', 'installed game folder'), 'cd': 'CD', 'image': T('CD-Image', 'CD image')}[self.art]
 
 
 def katalog():

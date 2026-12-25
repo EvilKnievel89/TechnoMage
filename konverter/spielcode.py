@@ -15,6 +15,7 @@ os.environ.setdefault('PCRECOMP', os.path.join(HIER, 'pcrecomp') if os.path.isdi
                       else os.path.join(os.path.dirname(HIER), 'pcrecomp'))
 import run_lift                                                     # noqa: E402
 from capstone import CS_ARCH_X86, CS_MODE_32, Cs                    # noqa: E402
+from sprache import T                                               # noqa: E402
 
 VERSION = 1                     # wie TM_SPIELCODE_VERSION in src/getrennt/spielcode.h
 JE_DATEI = 1500000              # Zeichen C je Datei: genug Dateien fuer alle Kerne
@@ -60,7 +61,7 @@ def kopfdatei(ziel):
     s, a = re.subn(r'^RECOMP_WEAK (?=uint32_t g_flag_k|uint32_t g_backedges|void \(\*recomp_yield_hook)', dll, s, flags=re.M)
     s, b = re.subn(r'^RECOMP_SHARED_DATA int64_t g_st_i64\[8\] = \{0\};', dll + 'int64_t g_st_i64[8];', s, flags=re.M)
     if n < 15 or a != 3 or b != 1:
-        raise RuntimeError('recomp_types.h hat einen unerwarteten Aufbau (%d, %d, %d)' % (n, a, b))
+        raise RuntimeError(T('recomp_types.h hat einen unerwarteten Aufbau (%d, %d, %d)', 'recomp_types.h has an unexpected layout (%d, %d, %d)') % (n, a, b))
     with open(os.path.join(ziel, 'recomp_types.h'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(s)
 

@@ -1,6 +1,7 @@
 """TechnoMage-Konverter: aus der eigenen CD oder Installation ein Spiel fuer heutige PCs.
 
 Aufruf: konverter.py QUELLE [--zweite QUELLE] [--ziel ORDNER] [--pruefen] [--kerne N] [--arbeit-behalten]
+                     [--sprache de|en]
 
 QUELLE ist der Ordner einer Installation, ein CD-Laufwerk oder ein CD-Image
 (ISO, BIN, CUE, IMG, MDF). Fehlt dort etwas oder ist es beschaedigt, kommt es
@@ -34,7 +35,9 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 if HIER not in sys.path:                # das beiliegende Python hat einen festen Suchpfad
     sys.path.insert(0, HIER)
 import quelle as q                                                  # noqa: E402
+import sprache                                                      # noqa: E402
 from quelle import Abbruch                                          # noqa: E402
+from sprache import T                                               # noqa: E402
 
 WURZEL = os.path.dirname(HIER)
 MARKE = '.tm_konverter_spiel'           # Inhalt: "neu" waehrend der ersten Installation, sonst "fertig"
@@ -51,9 +54,12 @@ EIGENES = ('TechnoMage_entpackt.exe', 'tm_recomp.exe', 'spielcode.dll', 'SDL2.dl
            'hd', 'menue', 'Lizenzen', '_arbeit')
 ARBEITSPLATZ = 900 * 1000 * 1000        # Zwischendateien und erzeugte Bilder (gemessen 0,8 GB)
 
-SCHRITTE = (('Spieldateien kopieren', 5), ('Men\u00fcbilder und Schriften erzeugen', 10),
-            ('Spielcode \u00fcbersetzen', 40), ('Programm bauen (dauert am l\u00e4ngsten)', 65),
-            ('Spiel zusammenstellen', 1))         # Sekunden auf dem Entwicklungsrechner
+# Deutsch, Englisch, Sekunden auf dem Entwicklungsrechner
+SCHRITTE = (('Spieldateien kopieren', 'Copying game files', 5),
+            ('Men\u00fcbilder und Schriften erzeugen', 'Creating menu images and fonts', 10),
+            ('Spielcode \u00fcbersetzen', 'Translating the game code', 40),
+            ('Programm bauen (dauert am l\u00e4ngsten)', 'Building the program (takes longest)', 65),
+            ('Spiel zusammenstellen', 'Assembling the game', 1))
 
 
 def finde(ordner, name):
@@ -85,11 +91,11 @@ class Anzeige:
         p = int(anteil * 100)
         if p != self.alt:
             self.alt = p
-            print('\r[%d/%d] %-44s %3d %%' % (self.nr, len(SCHRITTE), SCHRITTE[self.nr - 1][0], p), end='', flush=True)
+            print('\r[%d/%d] %-44s %3d %%' % (self.nr, len(SCHRITTE), T(*SCHRITTE[self.nr - 1][:2]), p), end='', flush=True)
 
     def fertig(self):
-        print('\r[%d/%d] %-44s fertig (%.0f s)' % (self.nr, len(SCHRITTE), SCHRITTE[self.nr - 1][0],
-                                                  time.time() - self.t), flush=True)
+        print('\r[%d/%d] %-44s %s (%.0f s)' % (self.nr, len(SCHRITTE), T(*SCHRITTE[self.nr - 1][:2]),
+                                              T('fertig', 'done'), time.time() - self.t), flush=True)
 
 
 class Maschine(Anzeige):
@@ -109,7 +115,7 @@ class Maschine(Anzeige):
         self.melde('S', self.nr)
 
     def zeige(self, anteil):
-        zeiten = [t for _, t in SCHRITTE]
+        zeiten = [s for _, _, s in SCHRITTE]
         p = (sum(zeiten[:self.nr - 1]) + zeiten[self.nr - 1] * min(1, max(0, anteil))) / sum(zeiten)
         if p - self.alt >= 0.002:
             self.alt = p
@@ -130,7 +136,7 @@ class Bestand:
         self.gut = {}                   # Name -> Quelle, deren Inhalt geprueft ist
         erste = self.quellen[0]
         if EXE.lower() not in erste.namen:
-            raise Abbruch('Auf dieser CD ist TechnoMage nicht zu finden.')
+            raise Abbruch(T('Auf dieser CD ist TechnoMage nicht zu finden.', 'TechnoMage was not found on this CD.'))
 
     def lies(self, name):
         """Inhalt aus der ersten Quelle, die ihn unbeschaedigt hat; sonst None."""
@@ -155,10 +161,13 @@ class Bestand:
     def programm(self):
         """Falsche Ausgabe gleich melden, vor allem anderen."""
         if self.lies(EXE) is None:
-            raise Abbruch(
+            raise Abbruch(T(
                 'Diese Ausgabe von TechnoMage wird nicht unterst\u00fctzt.\n'
                 'Gebraucht wird Version 1.04 der Vollversion von der SCREENFUN-CD 03/2004. '
-                'Verkaufsversionen mit Kopierschutz verarbeitet der Installer nicht.')
+                'Verkaufsversionen mit Kopierschutz verarbeitet der Installer nicht.',
+                'This edition of TechnoMage is not supported.\n'
+                'You need version 1.04, the German full version from the SCREENFUN CD 03/2004. '
+                'The installer does not process retail versions with copy protection.'))
 
     def fehlend(self, melde=lambda v: None, lesen=True):
         """Dateien, die in keiner Quelle brauchbar sind."""
@@ -194,9 +203,14 @@ def maengel(fehlt):
 
 def mangel(fehlt):
     n = len(fehlt)
+    namen = ', '.join(fehlt[:6]) + (' \u2026' if n > 6 else '')
+    if sprache.englisch:
+        return ('%s missing or damaged: %s\n'
+                'Please provide a second source that has %s intact: an installation, the CD or another image.' % (
+                    'One file is' if n == 1 else '%d files are' % n, namen, 'it' if n == 1 else 'them'))
     return ('%s oder besch\u00e4digt: %s\n'
             'Bitte eine zweite Quelle angeben, in der %s heil %s: eine Installation, die CD oder ein anderes Image.' % (
-                'Eine Datei fehlt' if n == 1 else '%d Dateien fehlen' % n, ', '.join(fehlt[:6]) + (' \u2026' if n > 6 else ''),
+                'Eine Datei fehlt' if n == 1 else '%d Dateien fehlen' % n, namen,
                 'sie', 'ist' if n == 1 else 'sind'))
 
 
@@ -225,10 +239,11 @@ def zielordner(ziel, quellen):
     for k in quellen:
         b = os.path.normcase(os.path.realpath(k.pfad if os.path.isdir(k.pfad) else os.path.dirname(k.pfad)))
         if a == b or b.startswith(a + os.sep) or (k.art == 'ordner' and a.startswith(b + os.sep)):
-            raise Abbruch('Das Ziel muss ein anderer Ordner als die Quelle sein.')
+            raise Abbruch(T('Das Ziel muss ein anderer Ordner als die Quelle sein.', 'The destination must be a different folder from the source.'))
     marke = os.path.join(ziel, MARKE)
     if os.path.isdir(ziel) and os.listdir(ziel) and not os.path.exists(marke):
-        raise Abbruch('Der Zielordner enth\u00e4lt schon andere Dateien:\n%s\nBitte einen leeren Ordner w\u00e4hlen.' % ziel)
+        raise Abbruch(T('Der Zielordner enth\u00e4lt schon andere Dateien:\n%s\nBitte einen leeren Ordner w\u00e4hlen.',
+                        'The destination folder already contains other files:\n%s\nPlease choose an empty folder.') % ziel)
     try:
         os.makedirs(ziel, exist_ok=True)
         if not os.path.exists(marke):
@@ -238,7 +253,8 @@ def zielordner(ziel, quellen):
             pass
         os.remove(os.path.join(ziel, '_test'))
     except OSError:
-        raise Abbruch('In diesen Ordner darf nicht geschrieben werden:\n%s\nBitte einen anderen w\u00e4hlen.' % ziel)
+        raise Abbruch(T('In diesen Ordner darf nicht geschrieben werden:\n%s\nBitte einen anderen w\u00e4hlen.',
+                        'This folder cannot be written to:\n%s\nPlease choose another one.') % ziel)
 
 
 def aufraeumen(ziel):
@@ -270,7 +286,8 @@ def kopieren(b, ziel, z):
     noetig = ARBEITSPLATZ + max(0, gesamt - sum(os.path.getsize(os.path.join(ziel, n)) for n in b.soll
                                                 if os.path.exists(os.path.join(ziel, n))))
     if frei < noetig:
-        raise Abbruch('Zu wenig Platz: %.1f GB frei, etwa %.1f GB n\u00f6tig.' % (frei / 1e9, noetig / 1e9))
+        raise Abbruch(T('Zu wenig Platz: %.1f GB frei, etwa %.1f GB n\u00f6tig.',
+                        'Not enough space: %.1f GB free, about %.1f GB needed.') % (frei / 1e9, noetig / 1e9))
     fertig, fehlt = 0, []
 
     def ablegen(name, d):
@@ -321,7 +338,7 @@ def bilder(ziel, arbeit, z):
     gfx = os.path.join(ziel, 'Gfx')
     tpl = finde(finde(gfx, 'Hi') or gfx, 'TM_SM.TPL')
     if not tpl:
-        raise Abbruch('Im Spielordner fehlt Gfx\\Hi\\TM_SM.TPL.')
+        raise Abbruch(T('Im Spielordner fehlt Gfx\\Hi\\TM_SM.TPL.', 'Gfx\\Hi\\TM_SM.TPL is missing from the game folder.'))
     import logo
     logo.logo(tpl).save(os.path.join(teile, 'logo.png'))
     z.melde('L', os.path.join(teile, 'logo.png'))
@@ -354,7 +371,7 @@ def umwandeln(a, z):
     ziel = os.path.abspath(a.ziel)
     zielordner(ziel, b.quellen)
     if not a.maschine:
-        print('Quelle: %s\nZiel:   %s\n' % ('\n        '.join(k.pfad for k in b.quellen), ziel))
+        print(T('Quelle: %s\nZiel:   %s\n', 'Source: %s\nTarget: %s\n') % ('\n        '.join(k.pfad for k in b.quellen), ziel))
     arbeit = os.path.join(ziel, '_arbeit')
     shutil.rmtree(arbeit, ignore_errors=True)
     os.makedirs(arbeit)
@@ -375,7 +392,8 @@ def umwandeln(a, z):
         import upx
         image = upx.entpacken(b.lies(EXE))
         if hashlib.sha256(image).hexdigest() != ENTPACKT:
-            raise RuntimeError('Die entpackte TechnoMage.exe hat eine falsche Pruefsumme.')
+            raise RuntimeError(T('Die entpackte TechnoMage.exe hat eine falsche Pr\u00fcfsumme.',
+                                 'The unpacked TechnoMage.exe has a wrong checksum.'))
         entpackt = os.path.join(ziel, 'TechnoMage_entpackt.exe')
         with open(entpackt, 'wb') as f:
             f.write(image)
@@ -408,28 +426,32 @@ def umwandeln(a, z):
         f.write('fertig')
     z.melde('F')
     if not a.maschine:
-        print('\nFertig nach %.1f Minuten. Zum Spielen starten:\n  %s' % (
+        print(T('\nFertig nach %.1f Minuten. Zum Spielen starten:\n  %s',
+                '\nDone after %.1f minutes. To play, start:\n  %s') % (
             (time.time() - z.start) / 60, os.path.join(ziel, 'tm_recomp.exe')))
 
 
 def main():
     ap = argparse.ArgumentParser(prog='konverter.py')
-    ap.add_argument('quelle', nargs='?', help='Spielordner, CD-Laufwerk oder CD-Image')
-    ap.add_argument('--zweite', help='weitere Quelle fuer fehlende oder beschaedigte Dateien')
-    ap.add_argument('--ziel', default=os.path.join(os.path.dirname(WURZEL), 'TechnoMage-Spiel'), help='Vorgabe: %(default)s')
-    ap.add_argument('--pruefen', action='store_true', help='nur nachsehen, ob die Quelle vollstaendig ist')
-    ap.add_argument('--kerne', type=int, help='gleichzeitige Aufgaben (Vorgabe: nach Prozessor und Speicher)')
-    ap.add_argument('--arbeit-behalten', action='store_true', help='Zwischendateien nicht loeschen')
+    ap.add_argument('quelle', nargs='?', help=T('Spielordner, CD-Laufwerk oder CD-Image', 'game folder, CD drive or CD image'))
+    ap.add_argument('--zweite', help=T('weitere Quelle fuer fehlende oder beschaedigte Dateien', 'another source for missing or damaged files'))
+    ap.add_argument('--ziel', default=os.path.join(os.path.dirname(WURZEL), 'TechnoMage-Spiel'), help=T('Vorgabe: %(default)s', 'default: %(default)s'))
+    ap.add_argument('--pruefen', action='store_true', help=T('nur nachsehen, ob die Quelle vollstaendig ist', 'only check whether the source is complete'))
+    ap.add_argument('--kerne', type=int, help=T('gleichzeitige Aufgaben (Vorgabe: nach Prozessor und Speicher)', 'parallel tasks (default: by processor and memory)'))
+    ap.add_argument('--arbeit-behalten', action='store_true', help=T('Zwischendateien nicht loeschen', 'keep intermediate files'))
+    ap.add_argument('--sprache', choices=('de', 'en'), help=T('Vorgabe: wie Windows', 'default: same as Windows'))
     ap.add_argument('--maschine', action='store_true', help=argparse.SUPPRESS)
     ap.add_argument('--aufraeumen', action='store_true', help=argparse.SUPPRESS)
     a = ap.parse_args()
+    if a.sprache:
+        sprache.waehle(a.sprache)
     if a.maschine:
         sys.stdout.reconfigure(encoding='utf-8', newline='\n')
     if a.aufraeumen:
         aufraeumen(os.path.abspath(a.ziel))
         return 0
     if not a.quelle:
-        ap.error('Es fehlt die Quelle: Spielordner, CD-Laufwerk oder CD-Image')
+        ap.error(T('Es fehlt die Quelle: Spielordner, CD-Laufwerk oder CD-Image', 'The source is missing: game folder, CD drive or CD image'))
     a.quellen = [p for p in (a.quelle, a.zweite) if p]
     z = Maschine() if a.maschine else Anzeige()
     try:
@@ -438,9 +460,9 @@ def main():
     except Abbruch as e:
         z.melde('A', e) if a.maschine else print('\n' + str(e))
     except KeyboardInterrupt:
-        print('\nAbgebrochen.')
+        print(T('\nAbgebrochen.', '\nCancelled.'))
     except Exception as e:                                          # noqa: BLE001
-        z.melde('X', '%s: %s' % (type(e).__name__, e)) if a.maschine else print('\n\nDas hat nicht geklappt: %s' % e)
+        z.melde('X', '%s: %s' % (type(e).__name__, e)) if a.maschine else print(T('\n\nDas hat nicht geklappt: %s', '\n\nThat did not work: %s') % e)
     return 1
 
 
