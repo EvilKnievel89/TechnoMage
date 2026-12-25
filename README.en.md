@@ -6,7 +6,7 @@ Turns your own CD or installation of “TechnoMage – Die Rückkehr der Ewigkei
 (TechnoMage: Return of Eternity, Sunflowers, 2000) into a game that runs on
 current Windows: high resolution, widescreen, crisp text, gamepad, new menus.
 
-![The main menu](doku/bilder/hauptmenue.jpg)
+![The main menu](doku/bilder/hauptmenue.en.jpg)
 
 **No game data is included here.** You need your own copy of TechnoMage.
 Status: version 1.0 for Windows.
@@ -64,9 +64,9 @@ The CD, image or original folder is only read, never changed.
 
 ## Modern or Retro
 
-Switch the graphics under “Einstellungen” (settings) → “Anzeige” (display), even
-in the middle of the game. Changes apply after “Speichern” (save), without a
-restart.
+Switch the graphics under “Settings” → “Display”, even in the middle of the game.
+Changes apply after “Save”, without a restart. Without the English version the menus
+are in German: “Einstellungen” → “Anzeige”, then “Speichern”.
 
 | Modern (default) | Retro |
 |---|---|
@@ -76,7 +76,7 @@ restart.
 The same page has window or fullscreen, resolution, VSync, frame rate and
 brightness:
 
-![Settings: the “Anzeige” (display) page](doku/bilder/einstellungen-anzeige.jpg)
+![Settings: the “Display” page](doku/bilder/einstellungen-anzeige.en.jpg)
 
 ## Playing in another language
 
@@ -92,7 +92,7 @@ images. If you own one of them, feedback is welcome.
 
 ## Controls
 
-Keys and buttons can be changed under “Einstellungen” → “Steuerung” (controls),
+Keys and buttons can be changed under “Settings” → “Controls” (German: “Einstellungen” → “Steuerung”),
 those of the controller while it is in use. Sticks and D-pad are fixed. The game shows the matching keys or buttons and
 switches between keyboard, Xbox and PlayStation by itself.
 
@@ -110,13 +110,13 @@ switches between keyboard, Xbox and PlayStation by itself.
 | Pause menu | Esc | Start | Options |
 | Save and load | F11 or in the pause menu | in the pause menu | in the pause menu |
 
-| Bindings for keyboard and mouse | Bindings for the controller (Xbox shown) |
+| Bindings for keyboard and mouse (German keyboard, so Y instead of Z) | Bindings for the controller (Xbox shown) |
 |---|---|
-| ![Settings: the “Steuerung” (controls) page with keyboard and mouse](doku/bilder/steuerung-tastatur.jpg) | ![Settings: the “Steuerung” (controls) page with an Xbox controller](doku/bilder/steuerung-xbox.jpg) |
+| ![Settings: the “Controls” page with keyboard and mouse](doku/bilder/steuerung-tastatur.en.jpg) | ![Settings: the “Controls” page with an Xbox controller](doku/bilder/steuerung-xbox.en.jpg) |
 
 The pause menu:
 
-![The pause menu](doku/bilder/pausemenue.jpg)
+![The pause menu](doku/bilder/pausemenue.en.jpg)
 
 The pause menu reads, from top to bottom: resume, save and load, settings, back
 to the main menu.
