@@ -26,7 +26,7 @@
  *
  * Einstellungen: Modus (Fenster/Vollbild), Aufloesung, Ton (Lautsprecher/
  * Kopfhoerer = HRTF aus/an). Gespeichert wird beim Verlassen in TechnoMage.ini;
- * Modus und Aufloesung wirken nach einem Neustart (Hinweiszeile), der Ton sofort.
+ * Alles wirkt ohne Neustart, die Sprache beim Verlassen der Seite.
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -50,7 +50,6 @@
 #define MENU_CALLBACKS   0x00453B60u   /* FUN_00453b60 */
 #define MENU_CB1         0x0059E284u
 #define MENU_CB2         0x0059E288u
-#define MENU_TEXTS       0x0059E1F4u   /* Texte je Eintrag (char*) */
 #define MENU_VALUES      0x0059E1B4u   /* Werte-Texte je Eintrag (char*) */
 #define MENU_Y           0x0059E1A8u   /* obere Kante der Liste */
 #define MENU_FONT        0x0059E2A0u   /* Schrift; +0x13 Zeilenhoehe */
@@ -86,7 +85,6 @@ static struct { int w, h; char text[24]; } g_res[16];
 #define T_RES      tm_lang_text("Aufl\xF6sung", "Resolution")
 #define T_SOUND    tm_lang_text("Ton", "Sound")
 #define T_LANG     tm_lang_text("Sprache", "Language")
-#define T_HINT     tm_lang_text("Wirkt nach Neustart", "Takes effect after restart")
 #define T_BACK     tm_lang_text("Zur\xFC" "ck", "Back")
 /* "Vollbild" rendert in der gewaehlten Aufloesung und skaliert auf den Monitor,
  * ohne den Bildschirmmodus zu wechseln (Beobachtung des Nutzers). */
@@ -200,14 +198,6 @@ static void show_menu(Entry* table, int entries, hc_fn cb1, hc_fn cb2) {
 
 /* ------------------------------------------------------------ Einstellungen */
 
-static int changed_restart(void) {
-    return tm_lang_at(g_set[S_LANG].value) != g_run_lang;        /* die Anzeige wechselt sofort */
-}
-
-static void update_hint(void) {
-    G32(MENU_TEXTS + 4 * S_HINT) = hc_str(changed_restart() ? T_HINT : "");
-}
-
 /* Lautstaerken wie im Optionen-Bildschirm des Pausemenues (Tabelle 0x564C80,
  * Handler 0x460610): Regler 0..10 in den Eintraegen (+8 = 0x564C90/CB4/CD8),
  * daraus Lautstaerke = Regler * 127 / 10 in 0x563C74/78/7C (Effekte, Musik,
@@ -245,16 +235,13 @@ static int set_cb1_(int idx, int value) {
     value = g_set[idx].value;
     switch (idx) {
     case S_MODE:
-        update_hint();
         return (int)hc_str(T_MODES(value & 1));
     case S_RES:
-        update_hint();
         return value >= 0 && value < g_res_n ? (int)hc_str(g_res[value].text) : 0;
     case S_SOUND:
         tm_audio_set_hrtf(value == 1);
         return (int)hc_str(T_SOUNDS(value & 1));
     case S_LANG:
-        update_hint();
         return (int)hc_str(tm_lang_name(tm_lang_at(value)));
     case S_SFX:
     case S_MUS:
@@ -268,10 +255,9 @@ static int set_cb1_(int idx, int value) {
 
 void tm_menu_set_save(const tm_menu_set* s) {
     WritePrivateProfileStringA("Ton", "HRTF", s->hrtf ? "an" : "aus", g_ini);
-    /* noch keine gewaehlt (INI leer): nur eine andere eintragen, sonst weiter nach der Systemsprache */
-    char v[16];
-    GetPrivateProfileStringA("Spiel", "Sprache", "", v, sizeof v, g_ini);
-    if (v[0] || s->lang != g_run_lang) WritePrivateProfileStringA("Spiel", "Sprache", tm_lang_ini(s->lang), g_ini);
+    /* nur eine neu gewaehlte eintragen: leer bleibt leer (Systemsprache) */
+    if (s->lang != g_run_lang) WritePrivateProfileStringA("Spiel", "Sprache", tm_lang_ini(s->lang), g_ini);
+    g_run_lang = s->lang;
     fprintf(stderr, "[menue] gespeichert: HRTF %s, Sprache %s\n", s->hrtf ? "an" : "aus", tm_lang_ini(s->lang));
 }
 
@@ -279,6 +265,7 @@ static void set_cb2(void) {                     /* (idx) */
     if ((int)HC_ARG(0) == S_BACK) {
         tm_menu_set s = { g_set[S_SOUND].value, tm_lang_at(g_set[S_LANG].value) };
         tm_grafik_set d;
+        if (!tm_lang_switch(s.lang)) s.lang = g_run_lang;
         tm_menu_set_save(&s);
         tm_grafik_get(&d);
         d.full = g_set[S_MODE].value;
@@ -291,13 +278,8 @@ static void set_cb2(void) {                     /* (idx) */
 
 /* Startwerte: was in der INI steht bzw. gerade laeuft. */
 void tm_menu_set_load(tm_menu_set* s) {
-    char v[16];
     s->hrtf = tm_audio_hrtf() ? 1 : 0;
-    /* Sprache: wie gespeichert (wirkt nach Neustart); andere als Deutsch nur, wenn vorhanden */
-    g_run_lang = tm_lang_current();
-    GetPrivateProfileStringA("Spiel", "Sprache", "", v, sizeof v, g_ini);
-    s->lang = v[0] ? tm_lang_parse(v) : g_run_lang;
-    if (!tm_lang_available(s->lang)) s->lang = TM_LANG_GER;
+    s->lang = g_run_lang = tm_lang_current();
 }
 
 static void show_settings(void) {
@@ -338,7 +320,6 @@ static void show_settings(void) {
     }
     g_set[S_BACK].max = 1;
     show_menu(g_set, S_N, set_cb1, set_cb2);
-    update_hint();
 }
 
 /* ------------------------------------------------------------ Pausemenue

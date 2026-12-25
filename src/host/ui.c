@@ -433,9 +433,13 @@ static void row_set(int i, int v) {
         }
         break;
     case TAB_GAME:
-        if (i == 0) g_set.lang = tm_lang_at(v);
-        else if (i == 1) G32(INPUT_FLAGS) = (G32(INPUT_FLAGS) & ~0x40000000u) | (v ? 0x40000000u : 0);
-        else tm_pad_set_vibration(v);
+        if (i == 0) {
+            if (tm_lang_switch(tm_lang_at(v))) g_set.lang = tm_lang_at(v);
+        } else if (i == 1) {
+            G32(INPUT_FLAGS) = (G32(INPUT_FLAGS) & ~0x40000000u) | (v ? 0x40000000u : 0);
+        } else {
+            tm_pad_set_vibration(v);
+        }
         break;
     default:
         break;
@@ -1121,14 +1125,13 @@ static void draw_settings(void) {
         else if (display_changed()) ud_text(T("Noch nicht gespeichert", "Not saved yet"), x + 50, 753, 43, 27, C_DIM, UD_LEFT, l - x - 74);
         return;
     }
-    if (g.tab == TAB_SOUND) foot = T("Wirkt sofort", "Takes effect immediately");
-    else if (g.tab == TAB_KEYS && g.msg) foot = g.msg;
+    if (g.tab == TAB_KEYS && g.msg) foot = g.msg;
     else if (g.tab == TAB_KEYS && pad_shown())
         foot = g.cap ? T("Neuen Knopf dr\xFC" "cken, Steuerkreuz bricht ab", "Press the new button, D-pad cancels")
                      : T("Platz ausw\xE4hlen, dann den neuen Knopf dr\xFC" "cken", "Select a slot, then press the new button");
     else if (g.tab == TAB_KEYS) foot = g.cap ? T("Neue Taste dr\xFC" "cken, Esc bricht ab", "Press the new key, Esc cancels")
                                              : T("Eingabe dr\xFC" "cken, dann die neue Taste", "Press Enter, then the new key");
-    else foot = T("Sprache wirkt nach einem Neustart", "Language takes effect after a restart");
+    else foot = T("Wirkt sofort", "Takes effect immediately");
     ud_text(foot, x + 50, 753, 43, 27, g.tab == TAB_KEYS && g.msg ? C_GOLD : C_DIM, UD_LEFT, 510);
     back_button(x, g.sel == n, H_ROW + n);
 }

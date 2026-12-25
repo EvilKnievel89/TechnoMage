@@ -84,8 +84,8 @@ If the English, French, Italian or Spanish retail version was among the images w
 installing, the game starts in the language of Windows. If that one is not installed,
 it starts in English, or in German without the English version. You can change it under
 “Settings” → “Game” → “Language” (German: “Einstellungen” → “Spiel” → “Sprache”).
+This also works in the middle of the game: menus, texts and voices change immediately.
 If you have already started an older version of the game, it keeps its language.
-It takes effect after restarting the game.
 
 French and Spanish have not been tested with real CDs yet, only with recreated
 images. If you own one of them, feedback is welcome.

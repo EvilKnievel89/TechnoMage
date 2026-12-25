@@ -22,6 +22,7 @@
 #include "gamepad.h"
 #include "guest.h"
 #include "hcom.h"
+#include "menu.h"
 #include "plat.h"
 #include "port.h"
 #include "settings.h"
@@ -187,4 +188,51 @@ void tm_keys_file_arg0(void) {
     /* relativ wie das Original: das Spiel laeuft im Spielordner */
     snprintf(g_path, sizeof g_menu + 32, "menue\\%.24s", p + 7);
     G32(g_esp + 4) = GVA(g_path);
+}
+
+/*
+ * Tastenbilder einer anderen Sprache laden, wie FUN_0044c6c0 beim Start
+ * (0x44C70C bis 0x44C778). Danach die Textur der Seite neu anlegen
+ * (FUN_0052f670 gibt die alte selbst frei; so macht es auch FUN_00429490) und
+ * die Bilder der Platzhalter neu suchen lassen (FUN_00445b80).
+ */
+#define LO_RES       0x0059CB04u
+#define FN_OPEN      0x0044D190u         /* (Pfad, 0) -> FILE* */
+#define FN_SEEK      0x0053DA68u
+#define FN_TELL      0x0053D1EDu
+#define FN_PAGES     0x00428850u         /* (FILE*) Seiten und Palette */
+#define FN_NAMES     0x00405320u         /* (FILE*, Rest) Namen und Bilder; schliesst die Datei */
+#define FN_TEXTURE   0x0052F670u         /* (Eintrag der Texturtabelle) */
+#define FN_SHOWN     0x00445B80u         /* (0x14DFA60) */
+#define KEY_PAGE     0x00EE93C0u
+#define TEX_TABLE    0x00F093C0u         /* je Seite 13 DWORDs (texrep.c) */
+#define TEX_MAX      129
+
+static uint32_t call(uint32_t fn, int n, uint32_t a, uint32_t b, uint32_t c) {
+    uint32_t v[3] = { a, b, c };
+    return tm_menu_call(fn, n, v);
+}
+
+void tm_keys_reload(const char* lang) {
+    if (G32(LO_RES) || !g_path) return;
+    snprintf(g_path, sizeof g_menu + 32, "GFX\\HI\\KEY_%.16s.TPL", lang);
+    uint32_t f = call(FN_OPEN, 2, GVA(g_path), 0, 0);
+    if (!f) {
+        fprintf(stderr, "[tasten] KEY_%s.TPL nicht lesbar, Tastenbilder bleiben\n", lang);
+        return;
+    }
+    call(FN_SEEK, 3, f, 0, 2);
+    uint32_t size = call(FN_TELL, 1, f, 0, 0);
+    call(FN_SEEK, 3, f, 0, 0);
+    call(FN_PAGES, 1, f, 0, 0);
+    size -= call(FN_TELL, 1, f, 0, 0);
+    call(FN_NAMES, 2, f, size, 0);
+    g_have = ~0u;
+    for (uint32_t i = 0, e = TEX_TABLE; i < TEX_MAX; i++, e += 13u * 4u) {
+        if (G32(e) != KEY_PAGE && G32(e + 8) != KEY_PAGE) continue;
+        if (G32(e + 28) || G32(e + 36) || G32(e + 48)) call(FN_TEXTURE, 1, e, 0, 0);
+        break;
+    }
+    if (G32(SHOWN)) call(FN_SHOWN, 1, SHOWN, 0, 0);
+    fprintf(stderr, "[tasten] KEY_%s.TPL geladen\n", lang);
 }

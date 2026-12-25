@@ -10,7 +10,8 @@
  * die Datei dort gibt (Deutsch bleibt in SPC\). Franzoesisch, Italienisch und Spanisch brauchen ausserdem
  * Bilddateien mit Akzenten in der Schrift (lang.c). Einstellung: [Spiel] Sprache
  * in der TechnoMage.ini (Deutsch | Englisch | Franzoesisch |
- * Italienisch | Spanisch; leer: nach der Systemsprache), wirkt nach einem Neustart.
+ * Italienisch | Spanisch; leer: nach der Systemsprache). Im Menue wirkt sie
+ * sofort (tm_lang_switch).
  */
 #include <stdint.h>
 
@@ -23,6 +24,10 @@ void tm_lang_init(const char* game_dir);
 /* Eingestellte Sprache in den Gastspeicher (Lift-Patch tm_ini_load, vor dem
  * Lesen von TECHMAGE.CFG: LANGUAGE dort gilt weiter vorrangig). */
 void tm_lang_apply(void);
+
+/* Im laufenden Spiel umschalten: Texte, Tastenbilder, Sprachausgabe ab dem
+ * naechsten Satz. 0 = nicht moeglich, dann bleibt alles, wie es ist. */
+int tm_lang_switch(int lang);
 
 /* Laufende Sprache des Spiels (0x59DE18). */
 int tm_lang_current(void);

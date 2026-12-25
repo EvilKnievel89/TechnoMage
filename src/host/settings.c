@@ -283,7 +283,7 @@ static void write_template(FILE* f) {
           "EAX=an\n"
           "\n[Spiel]\n"
           "; Sprache von Texten und Sprachausgabe: Deutsch, Englisch, Franzoesisch, Italienisch oder Spanisch,\n"
-          "; soweit die Dateien dazu im Spielordner liegen (etwa Txt\\Eng und Spc\\Eng). Wirkt nach einem Neustart.\n"
+          "; soweit die Dateien dazu im Spielordner liegen (etwa Txt\\Eng und Spc\\Eng). Wirkt beim Start, im Menue sofort.\n"
           "; Leer: Sprache von Windows (Linux: LANG), wenn vorhanden, sonst Englisch, sonst Deutsch\n"
           "Sprache=\n"
           "\n[Steuerung]\n"

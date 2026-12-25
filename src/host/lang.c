@@ -9,11 +9,15 @@
  * Belegt (25.12.2026): Der Dialog-, Questlog- und Startmenueschrift in den TPL
  * der SCREENFUN-CD fehlen alle Buchstaben mit Akzent; die TPL der
  * internationalen CDs haben sie. Fuer Franzoesisch, Italienisch und Spanisch
- * liegen diese gemeinsam in Gfx\Hi\Int, LSM.TPL in Gfx\Hi\<Sprache>.
+ * liegen diese gemeinsam in Gfx\Hi\Int, LSM.TPL in Gfx\Hi\<Sprache>. Die Bilder
+ * darin sind dieselben, nur anders angeordnet. Sind sie da, nimmt sie deshalb
+ * jede Sprache: So laesst sich im laufenden Spiel umschalten (tm_lang_switch),
+ * ohne das Level neu zu laden.
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "lang.h"
 #include "guest.h"
@@ -21,6 +25,8 @@
 #include "hcom.h"
 #include "plat.h"
 #include "settings.h"
+#include "menu.h"
+#include "tasten.h"
 
 #define LANG_VAR    0x0059DE18u   /* Sprache des Spiels (Index) */
 #define LANG_DIRS   0x0056217Cu   /* char*[6]: GER, ENG, FRA, ITA, SPA, NL */
@@ -184,10 +190,6 @@ static const struct { const char* de; const char* t[3]; } k_text[] = {
       { "Oui", "S\xEC", "S\xED" } },
     { "Wirkt sofort",
       { "Effet imm\xE9" "diat", "Effetto immediato", "Efecto inmediato" } },
-    { "Wirkt nach Neustart",
-      { "Effectif apr\xE8s red\xE9marrage", "Attivo dopo il riavvio", "Efectivo tras reiniciar" } },
-    { "Sprache wirkt nach einem Neustart",
-      { "La langue change apr\xE8s un red\xE9marrage", "La lingua cambia dopo il riavvio", "El idioma cambia tras reiniciar" } },
     { "Retro: 640 x 480 in 4:3, ohne Verbesserungen",
       { "R\xE9tro : 640 x 480 en 4:3, sans am\xE9liorations", "Retro: 640 x 480 in 4:3, senza miglioramenti", "Retro: 640 x 480 en 4:3, sin mejoras" } },
     { "Modern: Breitbild und alle Verbesserungen",
@@ -358,25 +360,24 @@ const char* tm_lang_text(const char* de, const char* en) {
 }
 
 /* "SPC\<Datei>" (ohne weiteren Unterordner) -> "SPC\<Sprache>\<Datei>", wenn
- * die Datei dort liegt. Deutsch (0) bleibt, wie es ist. Ausser Deutsch und
- * Englisch ebenso "GFX\HI\<Datei>" -> "GFX\HI\<Sprache>\" oder "GFX\HI\INT\"
- * (Schriften mit Akzenten). */
+ * die Datei dort liegt; Deutsch (0) bleibt. "GFX\HI\<Datei>" -> "GFX\HI\INT\"
+ * in jeder Sprache, wenn es die Datei gibt (Schriften mit Akzenten), ausser
+ * Deutsch und Englisch vorher "GFX\HI\<Sprache>\". */
 void tm_lang_arg0(void) {
     uint32_t lang = G32(LANG_VAR);
     const char* p = GP(const char*, G32(g_esp + 4));
     if (getenv("TM_LANG_LOG")) fprintf(stderr, "[sprache] CreateFileA %s (Sprache %u)\n", p ? p : "-", lang);
-    if (!lang || lang > 5 || !g_buf) return;
-    if (!p) return;
-    int gfx = lang > TM_LANG_ENG && !_strnicmp(p, "GFX", 3) && (p[3] == '\\' || p[3] == '/') &&
+    if (lang > 5 || !g_buf || !p) return;
+    int gfx = !_strnicmp(p, "GFX", 3) && (p[3] == '\\' || p[3] == '/') &&
               !_strnicmp(p + 4, "HI", 2) && (p[6] == '\\' || p[6] == '/');
-    if (!gfx && (_strnicmp(p, "SPC", 3) || (p[3] != '\\' && p[3] != '/'))) return;
+    if (!gfx && (!lang || _strnicmp(p, "SPC", 3) || (p[3] != '\\' && p[3] != '/'))) return;
     const char* name = p + (gfx ? 7 : 4);
     if (strchr(name, '\\') || strchr(name, '/')) return;
     const char* dir = GP(const char*, G32(LANG_DIRS + 4 * lang));
     if (!dir) return;
     char rel[512];
     snprintf(rel, sizeof rel, "%s\\%s\\%s", gfx ? "GFX\\HI" : "SPC", dir, name);
-    if (!game_file_exists(rel)) {
+    if ((gfx && lang <= TM_LANG_ENG) || !game_file_exists(rel)) {
         if (!gfx) return;
         snprintf(rel, sizeof rel, "GFX\\HI\\INT\\%s", name);
         if (!game_file_exists(rel)) return;
@@ -385,4 +386,142 @@ void tm_lang_arg0(void) {
     G32(g_esp + 4) = GVA(g_buf);
     static int logged;
     if (logged++ < 8) fprintf(stderr, "[sprache] %s -> %s\n", p, g_buf);
+}
+
+/* ------------------------------------------------------------ Umschalten im laufenden Spiel */
+
+/*
+ * Texte (FUN_00417ad0 GLOBALS.DLG, FUN_00417bc0 <Level>.DLG): Datei = Laenge,
+ * Anzahl, dann je Text Schluessel, 0, Text, 0. Im Speicher dazu eine Tabelle
+ * mit einem Zeiger je Schluessel; FUN_00418210 sucht erst im Level, dann global.
+ *
+ * Hier zeigen Tabelle und Anzahl danach auf einen eigenen Speicher je Sprache.
+ * Den Speicher des Spiels (0x59C620, 0x59C62C) laesst das stehen: Das Spiel gibt
+ * ihn beim Levelwechsel selbst frei (FUN_00417740), und wer noch einen Zeiger
+ * mitten in einen alten Text hat (laufender Dialog), liest weiter Gueltiges.
+ * Texte, die das Spiel sich als Zeiger gemerkt hat (Questlog, Werte im
+ * Inventar, ...), werden in seinen Daten gesucht und umgestellt. Ausgenommen
+ * sind offene Dialogfenster: Sie merken sich auch, wie weit der Text schon
+ * steht, und laufen deshalb in der alten Sprache zu Ende.
+ */
+#define LVL_TABLE   0x0059C61Cu     /* Zeiger auf die Tabelle; +8 (0x59C624) Anzahl */
+#define GLOB_TABLE  0x0059C628u     /* ebenso, 0x59C630 */
+#define LEVEL_NAME  0x00562158u     /* char*: Name des Levels in TXT\, SPC\ */
+#define SPC_LOADED  0x007957F0u     /* Name der eingelesenen SPC-Tabelle (FUN_0051b970) */
+#define KEY_NAMES   0x005621B4u     /* char*[6]: GERMAN, ENGLISH, ... */
+#define DATA_START  0x00558000u     /* .data des Spiels */
+#define DATA_END    0x014FDF88u
+#define PICS_START  0x00B68740u     /* darin nur Texturseiten und Paletten (FUN_00429040) */
+#define PICS_END    0x00F5B280u
+#define DLG_START   0x0059C380u     /* offene Dialogfenster, 4 zu 0x48 Byte (FUN_00417ed0) */
+#define DLG_END     0x0059C4A0u
+#define MAX_TEXTS   4096
+
+typedef struct { uint8_t* mem; uint32_t cap; } buf_t;
+static buf_t g_txt[2][6];           /* 0 global, 1 Level; je Sprache */
+
+typedef struct { uint32_t text, to; } move_t;
+static move_t g_move[2 * MAX_TEXTS];
+
+/* Datei lesen und Tabelle bauen: Adresse der Tabelle, *count Texte; 0 = Fehler. */
+static uint32_t read_texts(int level, int lang, uint32_t* count) {
+    char p[1300];
+    const char* dir = GP(const char*, G32(LANG_DIRS + 4u * (uint32_t)lang));
+    const char* name = level ? GP(const char*, G32(LEVEL_NAME)) : "GLOBALS";
+    if (!dir || !name) return 0;
+    snprintf(p, sizeof p, "%s\\TXT\\%s\\%s.DLG", g_game, dir, name);
+    FILE* f = tm_plat_fopen(p, "rb");
+    if (!f) return 0;
+    uint32_t h[2], tab = 0;
+    if (fread(h, 4, 2, f) != 2 || !h[0] || h[0] > 0x100000u || !h[1] || h[1] > MAX_TEXTS) goto out;
+    buf_t* b = &g_txt[level][lang];
+    uint32_t at = (h[0] + 1 + 3) & ~3u, need = at + 4 * h[1];
+    if (b->cap < need) {            /* selten: der alte Speicher bleibt stehen, evtl. zeigt noch etwas darauf */
+        uint8_t* m = hc_alloc(need + 0x8000);
+        if (!m) goto out;
+        b->mem = m;
+        b->cap = need + 0x8000;
+    }
+    if (fread(b->mem, 1, h[0], f) != h[0]) goto out;
+    b->mem[h[0]] = 0;
+    uint32_t o = 0, base = GVA(b->mem);
+    for (uint32_t i = 0; i < h[1]; i++) {
+        if (o >= h[0]) goto out;
+        G32(base + at + 4 * i) = base + o;
+        for (int k = 0; k < 2; k++) o += (uint32_t)strlen((const char*)b->mem + o) + 1;
+    }
+    tab = base + at;
+    *count = h[1];
+out:
+    fclose(f);
+    return tab;
+}
+
+static uint32_t text_of(uint32_t key) { return key + (uint32_t)strlen(GP(const char*, key)) + 1; }
+
+static uint32_t find_text(uint32_t tab, uint32_t n, const char* key) {
+    for (uint32_t i = 0; i < n; i++)
+        if (!strcmp(GP(const char*, G32(tab + 4 * i)), key)) return text_of(G32(tab + 4 * i));
+    return 0;
+}
+
+static int by_text(const void* a, const void* b) {
+    uint32_t x = ((const move_t*)a)->text, y = ((const move_t*)b)->text;
+    return x < y ? -1 : x > y;
+}
+
+/* Tabelle austauschen; alter Text -> neuer Text nach g_move. */
+static int swap_table(uint32_t var, uint32_t tab, uint32_t n, int moves) {
+    uint32_t old = G32(var), cnt = G32(var + 8);
+    for (uint32_t i = 0; old && i < cnt && moves < 2 * MAX_TEXTS; i++) {
+        uint32_t key = G32(old + 4 * i), to = find_text(tab, n, GP(const char*, key));
+        if (to) g_move[moves++] = (move_t){ text_of(key), to };
+    }
+    G32(var) = tab;
+    G32(var + 8) = n;
+    return moves;
+}
+
+static void move_pointers(int n) {
+    int hits = 0, log = getenv("TM_LANG_LOG") != NULL;
+    if (!n) return;
+    qsort(g_move, (size_t)n, sizeof *g_move, by_text);
+    uint32_t lo = g_move[0].text, hi = g_move[n - 1].text;
+    for (uint32_t a = DATA_START; a < DATA_END; a += 4) {
+        if (a == PICS_START) a = PICS_END;
+        if (a == DLG_START) a = DLG_END;
+        uint32_t v = G32(a);
+        if (v < lo || v > hi) continue;
+        move_t k = { v, 0 };
+        const move_t* m = bsearch(&k, g_move, (size_t)n, sizeof *g_move, by_text);
+        if (!m) continue;
+        if (log) fprintf(stderr, "[sprache] 0x%06X: %.40s -> %.40s\n", a, GP(const char*, v), GP(const char*, m->to));
+        G32(a) = m->to;
+        hits++;
+    }
+    fprintf(stderr, "[sprache] %d Texte, %d gemerkte Zeiger umgestellt\n", n, hits);
+}
+
+int tm_lang_switch(int lang) {
+    int from = tm_lang_current();
+    if (lang == from) return 1;
+    if (!tm_lang_available(lang) || from < 0 || from > 5) return 0;
+    uint32_t gn = 0, ln = 0, lt = 0, gt = read_texts(0, lang, &gn);
+    if (gt && G32(LVL_TABLE) && G32(LVL_TABLE + 8)) {
+        lt = read_texts(1, lang, &ln);
+        if (!lt) gt = 0;
+    }
+    if (!gt) {
+        fprintf(stderr, "[sprache] %s: Texte nicht lesbar, bleibt bei %s\n", tm_lang_ini(lang), tm_lang_ini(from));
+        return 0;
+    }
+    int n = swap_table(GLOB_TABLE, gt, gn, 0);
+    if (lt) n = swap_table(LVL_TABLE, lt, ln, n);
+    move_pointers(n);
+    G32(LANG_VAR) = (uint32_t)lang;
+    G8(SPC_LOADED) = 0;             /* Sprachausgabe: beim naechsten Satz neu oeffnen */
+    uint32_t a = G32(KEY_NAMES + 4u * (uint32_t)from), b = G32(KEY_NAMES + 4u * (uint32_t)lang);
+    if (a && b && strcmp(GP(const char*, a), GP(const char*, b))) tm_keys_reload(GP(const char*, b));
+    fprintf(stderr, "[sprache] umgeschaltet: %s\n", tm_lang_ini(lang));
+    return 1;
 }

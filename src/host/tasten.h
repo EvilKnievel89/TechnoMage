@@ -19,6 +19,7 @@ void tm_keys_pad(int style);             /* Controller benutzt (gamepad.c); TM_K
 
 void tm_keys_frame(void);                /* jedes Bild: Tastenbilder der Dialoge tauschen */
 void tm_keys_dialog(uint32_t end);       /* Lift-Patch 0x419679: Taste statt Pfeil am Dialogfenster */
+void tm_keys_reload(const char* lang);   /* Sprache gewechselt: KEY_<lang>.TPL im laufenden Spiel laden */
 void tm_keys_file_arg0(void);            /* CreateFileA: KEY_*.TPL mit Controller-Bildern statt der des Spiels */
 
 #endif
