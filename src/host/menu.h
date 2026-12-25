@@ -16,7 +16,7 @@ uint32_t tm_menu_text(uint32_t id);
 void tm_menu_pause_args(uint32_t esp);
 
 /* Fuer die neuen Menues (ui.c) */
-typedef struct { int hrtf, lang; } tm_menu_set;                 /* 0/1, 0/1; Anzeige: grafik.h */
+typedef struct { int hrtf, lang; } tm_menu_set;                 /* 0/1, TM_LANG_*; Anzeige: grafik.h */
 enum { TM_MAIN_NEW = 0, TM_MAIN_QUIT = 2, TM_PAUSE_RESUME = 0, TM_PAUSE_QUIT = 4 };   /* Originalplaetze */
 uint32_t tm_menu_call(uint32_t va, int n, const uint32_t* args);   /* cdecl-Funktion des Spiels */
 uint32_t tm_menu_main_table(void);

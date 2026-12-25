@@ -386,7 +386,7 @@ static int rows(row_t* r) {
             g_disp.full ? T("Vollbildfenster", "Fullscreen window") : T("Fenster", "Window"));
         ROW(T("Aufl\xF6sung", "Resolution"), K_CHOICE, tm_menu_res_find(g_disp.w, g_disp.h), tm_menu_res_count() - 1,
             tm_menu_res_text(tm_menu_res_find(g_disp.w, g_disp.h)));
-        ROW(T("Grafik", "Graphics"), K_CHOICE, !g_disp.retro, 1, g_disp.retro ? "Retro" : "Modern");
+        ROW(T("Grafik", "Graphics"), K_CHOICE, !g_disp.retro, 1, g_disp.retro ? "Retro" : T("Modern", "Modern"));
         ROW("VSync", K_CHOICE, g_disp.vsync, 1, on[g_disp.vsync]);
         ROW("FPS", K_CHOICE, rate_index(), g_rates - 1, rate_text());
         ROW(T("Helligkeit", "Brightness"), K_SLIDER, gamma_get(), g.gamma_max, NULL);
@@ -404,7 +404,7 @@ static int rows(row_t* r) {
                         : T("Vorgaben wiederherstellen", "Restore defaults"), K_ACTION, 0, 0, NULL);
         break;
     default:
-        ROW(T("Sprache", "Language"), K_CHOICE, g_set.lang, tm_lang_available(TM_LANG_ENG) ? 1 : 0, g_set.lang ? "English" : "Deutsch");
+        ROW(T("Sprache", "Language"), K_CHOICE, tm_lang_pos(g_set.lang), tm_lang_count() - 1, tm_lang_name(g_set.lang));
         ROW(T("Kamera per Mausrad", "Camera by mouse wheel"), K_CHOICE, (G32(INPUT_FLAGS) >> 30) & 1, 1, on[(G32(INPUT_FLAGS) >> 30) & 1]);
         ROW(T("Vibration", "Vibration"), K_CHOICE, tm_pad_vibration(), 1, on[tm_pad_vibration()]);
         break;
@@ -433,7 +433,7 @@ static void row_set(int i, int v) {
         }
         break;
     case TAB_GAME:
-        if (i == 0) g_set.lang = v;
+        if (i == 0) g_set.lang = tm_lang_at(v);
         else if (i == 1) G32(INPUT_FLAGS) = (G32(INPUT_FLAGS) & ~0x40000000u) | (v ? 0x40000000u : 0);
         else tm_pad_set_vibration(v);
         break;

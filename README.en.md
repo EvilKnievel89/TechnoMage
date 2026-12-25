@@ -12,8 +12,9 @@ current Windows: high resolution, widescreen, crisp text, gamepad, new menus.
 Status: prototype for Windows.
 
 > **Language:** The installer is in English unless your Windows is in German. The
-> game itself is based on a German edition. To play it in English, you also need an
-> image of the English retail version, see [Playing in English](#playing-in-english).
+> game itself is based on a German edition. To play it in English or Italian,
+> you also need an image of the English or Italian retail version, see
+> [Playing in English or Italian](#playing-in-english-or-italian).
 
 [For players](#for-players) · [For developers](#for-developers) · [License](#license)
 
@@ -32,12 +33,12 @@ entry. You do not need “Source code”. Nothing else has to be installed.
 - **TechnoMage 1.04**, the German full version from the SCREENFUN CD 03/2004: the
   CD, an image of it (`.iso`, `.bin`/`.cue`, `.img`, `.mdf`) or an installation.
   Other editions are detected and are not enough on their own.
-- **For English: an image of the English retail version** (1.02). The installer
-  takes the English text and speech from it. Retail versions (German 1.00 too) also
+- **For English or Italian: an image of that retail version** (English 1.02). The
+  installer takes its text and speech. Retail versions (German 1.00 too) also
   provide replacements for damaged files. Their copy-protected EXE is not used.
 - **Windows 10 or 11** (64-bit) and a graphics card with OpenGL 3.3. So far only
   Windows 11 has been tested.
-- **About 2 GB of free space** at the destination, plus 0.4 GB on the drive with
+- **About 2 GB of free space** at the destination (2.3 GB with English and Italian), plus 0.4 GB on the drive with
   the temp folder during installation.
 
 ## Installing
@@ -49,7 +50,7 @@ entry. You do not need “Source code”. Nothing else has to be installed.
    A check mark shows that the edition fits.
    If you have several images, put them into one folder and choose that folder: the
    installer finds the SCREENFUN CD by its checksum and takes whatever is missing or
-   damaged from the others, plus English.
+   damaged from the others, plus English and Italian.
 3. **Choose the destination** and press “Install”.
 4. **Wait.** The game's code is translated on your computer. This takes 2 minutes
    on the development machine; older computers need longer.
@@ -77,9 +78,9 @@ brightness:
 
 ![Settings: the “Anzeige” (display) page](doku/bilder/einstellungen-anzeige.jpg)
 
-## Playing in English
+## Playing in English or Italian
 
-If the English retail version was among the images when installing, switch the
+If the English or Italian retail version was among the images when installing, switch the
 language under “Einstellungen” (settings) → “Spiel” (game) → “Sprache” (language).
 It takes effect after restarting the game.
 
@@ -152,7 +153,7 @@ Source comments are in German.
 | `src/getrennt` | interface between main program and game code |
 | `src/setup` | the installer (window and unpacker) |
 | `konverter` | the converter (Python), started invisibly by the installer |
-| `konverter/katalog` | addresses of the functions in `TechnoMage.exe`, names and checksums of the game files and the English files |
+| `konverter/katalog` | addresses of the functions in `TechnoMage.exe`, names and checksums of the game files and the files for other languages |
 | `konverter/bilder` | background image (AI-generated) and menu font |
 | `pcrecomp` | the required parts of pcrecomp |
 | `Lizenzen` | licenses of third-party components |

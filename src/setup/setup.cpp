@@ -485,10 +485,10 @@ void seite_wahl() {
     if (!g_startfehler.empty()) z_absatz(g_startfehler, PX + 50, y, 670, 130, 24, C_GOLD);
     else if (g_quelle.empty())
         z_absatz(T(L"Gebraucht wird die Vollversion 1.04 von der Heft-CD der SCREENFUN 03/2004. "
-                   L"Bei mehreren CD-Images w\u00e4hle ihren Ordner: Die anderen ersetzen besch\u00e4digte Dateien und liefern Englisch dazu. "
+                   L"Bei mehreren CD-Images w\u00e4hle ihren Ordner: Die anderen ersetzen besch\u00e4digte Dateien und liefern weitere Sprachen. "
                    L"Du kannst alles auch auf dieses Fenster ziehen.",
                    L"You need the German full version 1.04 from the cover CD of SCREENFUN 03/2004. "
-                   L"If you have several CD images, choose their folder: the others replace damaged files and add English. "
+                   L"If you have several CD images, choose their folder: the others replace damaged files and add languages. "
                    L"You can also drag everything onto this window."), PX + 50, y, 670, 146, 24, C_DIM);
     else if (g_prueft) {
         z_zahnrad(PX + 70, y + 20, 40, g_jetzt, 1);

@@ -49,6 +49,7 @@ EXE = 'TechnoMage.exe'
 ENTPACKT = 'a1201ab89542093b3ca312840fc44c216d62cdb6146e3ca3b29925ceac68ba1a'
 
 # Kopiert wird nur, was das Spiel braucht
+SPRACHEN = {'Eng': ('Englisch', 'English'), 'Ita': ('Italienisch', 'Italian')}     # wie in katalog/sprachen.json
 ORDNER = ('Gfx', 'Lev', 'Rul', 'Sfx', 'Txt', 'Mov', 'Mus', 'Spc')
 EINSTELLUNG = 'TECHMAGE.CFG'            # gibt es nur, wenn der Spieler sie angelegt hat
 VERZICHTBAR = ('music.cfg', 'technomage.ico', 'handbuch.pdf', 'steuerung.pdf', 'readme.rtf')
@@ -148,10 +149,11 @@ class Bestand:
         for k in ([self.gut[name]] if name in self.gut else self.quellen):
             if klein in k.namen and (k.namen[klein] == groesse or k.art == 'ordner'):
                 yield k, klein
-            # Auf einer CD liegt die Sprachausgabe ihrer eigenen Sprache direkt in Spc
-            teile = klein.split('/')
-            if teile[0] == 'spc' and len(teile) == 3 and k.namen.get('spc/' + teile[2]) == groesse:
-                yield k, 'spc/' + teile[2]
+            # Auf einer CD liegen Sprachausgabe und Bilder ihrer eigenen Sprache direkt in Spc und Gfx/Hi
+            *ordner, _, datei = klein.split('/') if '/' in klein else ('', '', klein)
+            dort = '/'.join([*ordner, datei])
+            if ordner in (['spc'], ['gfx', 'hi']) and k.namen.get(dort) == groesse:
+                yield k, dort
 
     def lies(self, name):
         """Inhalt aus der ersten Quelle, die ihn unbeschaedigt hat; sonst None."""
@@ -215,8 +217,9 @@ class Bestand:
                          'One damaged file is replaced from another image.') if n == 1 else
                        T('%d besch\u00e4digte Dateien werden aus den anderen Images ersetzt.',
                          '%d damaged files are replaced from the other images.') % n)
-        if 'Eng' in self.sprachen:
-            aus.append(T('Englische Texte und Sprachausgabe kommen dazu.', 'English text and speech are added.'))
+        namen = [T(*SPRACHEN[s]) for s in self.sprachen]
+        if namen:
+            aus.append(T('Auch auf %s spielbar.', 'Also playable in %s.') % T(' und ', ' and ').join(namen))
         return ' '.join(aus)
 
     def weitere(self):

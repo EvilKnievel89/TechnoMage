@@ -7,15 +7,16 @@
  * Das Spiel kennt LANGUAGE in TECHMAGE.CFG (0x59DE18: 0 GER, 1 ENG, ...) und
  * liest damit TXT\<Sprache>\*.DLG. Die Sprachausgabe SPC\<Level>.PCK hat keinen
  * Sprachordner; hier wird sie auf SPC\<Sprache>\<Level>.PCK umgeleitet, wenn es
- * die Datei dort gibt (Deutsch bleibt in SPC\). Einstellung: [Spiel] Sprache
- * in der TechnoMage.ini (Deutsch | Englisch), wirkt nach einem Neustart.
+ * die Datei dort gibt (Deutsch bleibt in SPC\). Italienisch braucht ausserdem
+ * Bilddateien mit Akzenten in der Schrift (lang.c). Einstellung: [Spiel] Sprache
+ * in der TechnoMage.ini (Deutsch | Englisch | Italienisch), wirkt nach einem Neustart.
  */
 #include <stdint.h>
 
-enum { TM_LANG_GER = 0, TM_LANG_ENG = 1 };
+enum { TM_LANG_GER = 0, TM_LANG_ENG = 1, TM_LANG_ITA = 3 };     /* Indizes des Spiels */
 
-/* Spielordner merken, Einstellung lesen und pruefen (Englisch nur mit
- * Txt\Eng\globals.dlg). Nach tm_settings_init aufrufen. */
+/* Spielordner merken, Einstellung lesen und pruefen (andere Sprachen
+ * nur mit ihren Dateien). Nach tm_settings_init aufrufen. */
 void tm_lang_init(const char* game_dir);
 
 /* Eingestellte Sprache in den Gastspeicher (Lift-Patch tm_ini_load, vor dem
@@ -28,6 +29,16 @@ int tm_lang_current(void);
 /* Eingestellte Sprache (TechnoMage.ini) bzw. ob eine Sprache vorhanden ist. */
 int tm_lang_setting(void);
 int tm_lang_available(int lang);
+
+/* Vorhandene Sprachen der Reihe nach (Auswahl im Menue). */
+int tm_lang_count(void);
+int tm_lang_at(int pos);
+int tm_lang_pos(int lang);
+
+/* Name in der TechnoMage.ini, Name in der eigenen Sprache, INI-Wert -> Sprache (-1: unbekannt). */
+const char* tm_lang_ini(int lang);
+const char* tm_lang_name(int lang);
+int tm_lang_parse(const char* v);
 
 /* Shim CreateFileA: Pfad im ersten Argument auf dem Gaststapel ggf. auf den
  * Sprachordner umbiegen (Zeiger auf einen Puffer im Gastspeicher). */

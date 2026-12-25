@@ -92,7 +92,6 @@ static struct { int w, h; char text[24]; } g_res[16];
  * ohne den Bildschirmmodus zu wechseln (Beobachtung des Nutzers). */
 #define T_MODES(i)  ((i) ? tm_lang_text("Vollbildfenster", "Fullscreen window") : tm_lang_text("Fenster", "Window"))
 #define T_SOUNDS(i) ((i) ? tm_lang_text("Kopfh\xF6rer", "Headphones") : tm_lang_text("Lautsprecher", "Speakers"))
-static const char* const T_LANGS[2] = { "Deutsch", "English" };   /* je in der eigenen Sprache */
 
 /* hc_call_guest legt die Argumente auf den Guest-Stack, raeumt sie aber
  * nicht ab (stdcall-Rueckrufe tun das selbst). Die Menuefunktionen des Spiels
@@ -202,7 +201,7 @@ static void show_menu(Entry* table, int entries, hc_fn cb1, hc_fn cb2) {
 /* ------------------------------------------------------------ Einstellungen */
 
 static int changed_restart(void) {
-    return g_set[S_LANG].value != g_run_lang;        /* die Anzeige wechselt sofort */
+    return tm_lang_at(g_set[S_LANG].value) != g_run_lang;        /* die Anzeige wechselt sofort */
 }
 
 static void update_hint(void) {
@@ -256,7 +255,7 @@ static int set_cb1_(int idx, int value) {
         return (int)hc_str(T_SOUNDS(value & 1));
     case S_LANG:
         update_hint();
-        return (int)hc_str(T_LANGS[value & 1]);
+        return (int)hc_str(tm_lang_name(tm_lang_at(value)));
     case S_SFX:
     case S_MUS:
     case S_SPC:
@@ -269,13 +268,13 @@ static int set_cb1_(int idx, int value) {
 
 void tm_menu_set_save(const tm_menu_set* s) {
     WritePrivateProfileStringA("Ton", "HRTF", s->hrtf ? "an" : "aus", g_ini);
-    WritePrivateProfileStringA("Spiel", "Sprache", s->lang ? "Englisch" : "Deutsch", g_ini);
-    fprintf(stderr, "[menue] gespeichert: HRTF %s, Sprache %s\n", s->hrtf ? "an" : "aus", s->lang ? "Englisch" : "Deutsch");
+    WritePrivateProfileStringA("Spiel", "Sprache", tm_lang_ini(s->lang), g_ini);
+    fprintf(stderr, "[menue] gespeichert: HRTF %s, Sprache %s\n", s->hrtf ? "an" : "aus", tm_lang_ini(s->lang));
 }
 
 static void set_cb2(void) {                     /* (idx) */
     if ((int)HC_ARG(0) == S_BACK) {
-        tm_menu_set s = { g_set[S_SOUND].value, g_set[S_LANG].value };
+        tm_menu_set s = { g_set[S_SOUND].value, tm_lang_at(g_set[S_LANG].value) };
         tm_grafik_set d;
         tm_menu_set_save(&s);
         tm_grafik_get(&d);
@@ -291,11 +290,11 @@ static void set_cb2(void) {                     /* (idx) */
 void tm_menu_set_load(tm_menu_set* s) {
     char v[16];
     s->hrtf = tm_audio_hrtf() ? 1 : 0;
-    /* Sprache: wie gespeichert (wirkt nach Neustart); Englisch nur, wenn vorhanden */
-    g_run_lang = tm_lang_current() == TM_LANG_ENG;
+    /* Sprache: wie gespeichert (wirkt nach Neustart); andere als Deutsch nur, wenn vorhanden */
+    g_run_lang = tm_lang_current();
     GetPrivateProfileStringA("Spiel", "Sprache", "", v, sizeof v, g_ini);
-    s->lang = v[0] ? (!_stricmp(v, "Englisch") || !_stricmp(v, "English")) : g_run_lang;
-    if (!tm_lang_available(TM_LANG_ENG)) s->lang = 0;
+    s->lang = v[0] ? tm_lang_parse(v) : g_run_lang;
+    if (!tm_lang_available(s->lang)) s->lang = TM_LANG_GER;
 }
 
 static void show_settings(void) {
@@ -328,8 +327,8 @@ static void show_settings(void) {
     g_set[S_SOUND].value = (int16_t)s.hrtf;
     fprintf(stderr, "[menue] Einstellungen: Modus %d, Aufloesung %d/%d, HRTF %d\n", d.full, res, g_res_n, g_set[S_SOUND].value);
     g_set[S_SOUND].max = 1;
-    g_set[S_LANG].value = (int16_t)s.lang;
-    g_set[S_LANG].max = (int16_t)(tm_lang_available(TM_LANG_ENG) ? 1 : 0);
+    g_set[S_LANG].value = (int16_t)tm_lang_pos(s.lang);
+    g_set[S_LANG].max = (int16_t)(tm_lang_count() - 1);
     for (int k = 0; k < 3; k++) {
         g_set[S_SFX + k].value = (int16_t)get_slider(k);
         g_set[S_SFX + k].max = 10;

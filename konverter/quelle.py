@@ -3,8 +3,9 @@
 Alle Quellen sehen gleich aus: dateien() nennt Pfad (klein geschrieben, mit /)
 und Groesse, lies(pfad) liefert den Inhalt. katalog/dateien.json nennt zu jeder
 Datei der Heft-CD Groesse und SHA-256; damit faellt jede Beschaedigung auf.
-katalog/sprachen.json nennt ebenso die Texte und die Sprachausgabe anderer
-Sprachen. Verkaufsversionen dienen nur als Ersatz und fuer Sprachen; ihre
+katalog/sprachen.json nennt ebenso Texte und Sprachausgabe anderer Sprachen; fuer
+Italienisch auch die Bilddateien der internationalen CDs (Gfx/Hi/Int), denn den
+Schriften der Heft-CD fehlen die Buchstaben mit Akzent. Verkaufsversionen dienen nur als Ersatz und fuer Sprachen; ihre
 geschuetzte TechnoMage.exe wird nie gelesen.
 
 Der Leser fuer die InstallShield-Archive folgt TechnoMageRecomp,
