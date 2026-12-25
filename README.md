@@ -79,8 +79,10 @@ Helligkeit:
 ## In einer anderen Sprache spielen
 
 War beim Installieren die englische, französische, italienische oder spanische
-Verkaufsversion dabei, stellst du unter „Einstellungen“ → „Spiel“ die Sprache um. Das wirkt nach einem
-Neustart des Spiels.
+Verkaufsversion dabei, startet das Spiel in der Sprache von Windows. Gehört die nicht
+dazu, startet es auf Englisch, ohne Englisch auf Deutsch. Umstellen kannst du sie
+unter „Einstellungen“ → „Spiel“, das wirkt nach einem Neustart des Spiels. Wer das
+Spiel schon mit einer älteren Version gestartet hat, behält die bisherige Sprache.
 
 Französisch und Spanisch sind noch nicht mit echten CDs getestet, nur mit
 nachgebauten Images. Wenn du eine davon hast, sind Rückmeldungen willkommen.

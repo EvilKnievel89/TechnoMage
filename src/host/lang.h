@@ -10,7 +10,7 @@
  * die Datei dort gibt (Deutsch bleibt in SPC\). Franzoesisch, Italienisch und Spanisch brauchen ausserdem
  * Bilddateien mit Akzenten in der Schrift (lang.c). Einstellung: [Spiel] Sprache
  * in der TechnoMage.ini (Deutsch | Englisch | Franzoesisch |
- * Italienisch | Spanisch), wirkt nach einem Neustart.
+ * Italienisch | Spanisch; leer: nach der Systemsprache), wirkt nach einem Neustart.
  */
 #include <stdint.h>
 

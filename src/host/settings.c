@@ -284,7 +284,8 @@ static void write_template(FILE* f) {
           "\n[Spiel]\n"
           "; Sprache von Texten und Sprachausgabe: Deutsch, Englisch, Franzoesisch, Italienisch oder Spanisch,\n"
           "; soweit die Dateien dazu im Spielordner liegen (etwa Txt\\Eng und Spc\\Eng). Wirkt nach einem Neustart.\n"
-          "Sprache=Deutsch\n"
+          "; Leer: Sprache von Windows (Linux: LANG), wenn vorhanden, sonst Englisch, sonst Deutsch\n"
+          "Sprache=\n"
           "\n[Steuerung]\n"
           "; je Aktion: erste Belegung, zweite Belegung\n"
           "; Taste:<DIK-Name aus dinput.h, z. B. LCONTROL, SPACE, A, LEFT, NUMPAD4> | Maus:Links/Rechts/Mitte | Joy:<1..32> | Keine\n", f);

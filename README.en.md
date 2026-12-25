@@ -80,8 +80,11 @@ brightness:
 
 ## Playing in another language
 
-If the English, French, Italian or Spanish retail version was among the images when installing, switch the
-language under “Einstellungen” (settings) → “Spiel” (game) → “Sprache” (language).
+If the English, French, Italian or Spanish retail version was among the images when
+installing, the game starts in the language of Windows. If that one is not installed,
+it starts in English, or in German without the English version. You can change it under
+“Settings” → “Game” → “Language” (German: “Einstellungen” → “Spiel” → “Sprache”).
+If you have already started an older version of the game, it keeps its language.
 It takes effect after restarting the game.
 
 French and Spanish have not been tested with real CDs yet, only with recreated

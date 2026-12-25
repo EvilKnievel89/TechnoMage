@@ -268,7 +268,10 @@ static int set_cb1_(int idx, int value) {
 
 void tm_menu_set_save(const tm_menu_set* s) {
     WritePrivateProfileStringA("Ton", "HRTF", s->hrtf ? "an" : "aus", g_ini);
-    WritePrivateProfileStringA("Spiel", "Sprache", tm_lang_ini(s->lang), g_ini);
+    /* noch keine gewaehlt (INI leer): nur eine andere eintragen, sonst weiter nach der Systemsprache */
+    char v[16];
+    GetPrivateProfileStringA("Spiel", "Sprache", "", v, sizeof v, g_ini);
+    if (v[0] || s->lang != g_run_lang) WritePrivateProfileStringA("Spiel", "Sprache", tm_lang_ini(s->lang), g_ini);
     fprintf(stderr, "[menue] gespeichert: HRTF %s, Sprache %s\n", s->hrtf ? "an" : "aus", tm_lang_ini(s->lang));
 }
 

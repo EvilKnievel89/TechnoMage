@@ -113,3 +113,9 @@ char tm_plat_sep(void) { return '\\'; }
 void tm_plat_game_file(const char* game_dir, const char* name, char* out, size_t n) {
     snprintf(out, n, "%s\\%s", game_dir, name);
 }
+
+const char* tm_plat_language(void) {
+    static char v[9];
+    if (!GetLocaleInfoA(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), LOCALE_SISO639LANGNAME, v, sizeof v)) v[0] = 0;
+    return v;
+}

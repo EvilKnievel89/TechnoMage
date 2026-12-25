@@ -45,6 +45,9 @@ void tm_plat_wait(int64_t ticks, int64_t freq);
  * Gross-/Kleinschreibung, Schreiben in den Ordner fuer Spielstaende). */
 FILE* tm_plat_fopen(const char* path, const char* mode);
 
+/* Anzeigesprache des Systems als Kuerzel (ISO 639, "de", "en", ...); "" = unbekannt. */
+const char* tm_plat_language(void);
+
 /* Programm sofort beenden (Ausgaben vorher geschrieben). */
 void tm_plat_exit(int code);
 

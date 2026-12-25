@@ -32,15 +32,16 @@ static int g_setting;               /* aus der TechnoMage.ini, geprueft */
  * Menuetexte (sonst englisch) und ihre Dateien (konverter/katalog/sprachen.json). */
 static const struct {
     int id;                         /* Index in LANG_DIRS */
+    const char* iso;                /* Kuerzel der Systemsprache */
     const char* ini;                /* Wert in der TechnoMage.ini */
     const char* name;               /* in der eigenen Sprache */
     const char* need[2];            /* ohne diese Dateien nicht waehlbar */
 } k_lang[] = {
-    { TM_LANG_GER, "Deutsch", "Deutsch", { NULL, NULL } },
-    { TM_LANG_ENG, "Englisch", "English", { "Txt\\Eng\\globals.dlg", NULL } },
-    { TM_LANG_FRA, "Franzoesisch", "Fran\xE7" "ais", { "Txt\\Fra\\globals.dlg", "Gfx\\Hi\\Int\\TM_SM.TPL" } },
-    { TM_LANG_ITA, "Italienisch", "Italiano", { "Txt\\Ita\\globals.dlg", "Gfx\\Hi\\Int\\TM_SM.TPL" } },
-    { TM_LANG_SPA, "Spanisch", "Espa\xF1ol", { "Txt\\Spa\\globals.dlg", "Gfx\\Hi\\Int\\TM_SM.TPL" } },
+    { TM_LANG_GER, "de", "Deutsch", "Deutsch", { NULL, NULL } },
+    { TM_LANG_ENG, "en", "Englisch", "English", { "Txt\\Eng\\globals.dlg", NULL } },
+    { TM_LANG_FRA, "fr", "Franzoesisch", "Fran\xE7" "ais", { "Txt\\Fra\\globals.dlg", "Gfx\\Hi\\Int\\TM_SM.TPL" } },
+    { TM_LANG_ITA, "it", "Italienisch", "Italiano", { "Txt\\Ita\\globals.dlg", "Gfx\\Hi\\Int\\TM_SM.TPL" } },
+    { TM_LANG_SPA, "es", "Spanisch", "Espa\xF1ol", { "Txt\\Spa\\globals.dlg", "Gfx\\Hi\\Int\\TM_SM.TPL" } },
 };
 #define N_LANG ((int)(sizeof k_lang / sizeof k_lang[0]))
 static int g_list[N_LANG], g_list_n;    /* vorhandene Sprachen, Index in k_lang */
@@ -52,6 +53,17 @@ static int game_file_exists(const char* rel) {
     FILE* f = tm_plat_fopen(p, "rb");
     if (f) fclose(f);
     return f != NULL;
+}
+
+/* Solange in der INI keine Sprache steht: die des Systems, sonst Englisch,
+ * sonst Deutsch (Wunsch des Nutzers, 25.12.2026). Testhilfe TM_UI_SPRACHE=fr. */
+static int system_lang(void) {
+    const char* v = getenv("TM_UI_SPRACHE");
+    if (!v) v = tm_plat_language();
+    if (!*v) return TM_LANG_GER;
+    for (int i = 0; i < g_list_n; i++)
+        if (!strcmp(k_lang[g_list[i]].iso, v)) return k_lang[g_list[i]].id;
+    return tm_lang_available(TM_LANG_ENG) ? TM_LANG_ENG : TM_LANG_GER;
 }
 
 void tm_lang_init(const char* game_dir) {
@@ -66,10 +78,10 @@ void tm_lang_init(const char* game_dir) {
     char v[32];
     GetPrivateProfileStringA("Spiel", "Sprache", "", v, sizeof v, tm_settings_path());
     int want = tm_lang_parse(v);
-    g_setting = tm_lang_available(want) ? want : TM_LANG_GER;
+    g_setting = !v[0] ? system_lang() : tm_lang_available(want) ? want : TM_LANG_GER;
     if (want > 0 && want != g_setting)
         fprintf(stderr, "[sprache] %s eingestellt, aber die Dateien dazu fehlen: Deutsch\n", v);
-    fprintf(stderr, "[sprache] %s, vorhanden:", tm_lang_ini(g_setting));
+    fprintf(stderr, "[sprache] %s%s, vorhanden:", tm_lang_ini(g_setting), v[0] ? "" : " (nach der Systemsprache)");
     for (int i = 0; i < g_list_n; i++) fprintf(stderr, " %s", k_lang[g_list[i]].ini);
     fprintf(stderr, "\n");
     g_buf = hc_alloc(512);
