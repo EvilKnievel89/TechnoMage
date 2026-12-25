@@ -65,7 +65,9 @@ Unter „Einstellungen“ → „Anzeige“ wechselst du die Grafik, auch mitten
 | Volle Auflösung, Breitbild, größere Sichtweite, ruhiges Bild, scharfe Schrift | Wie das Original: 640×480 in 4:3 mit groben Bildpunkten, ohne Verbesserungen |
 
 Dort stehen auch Fenster oder Vollbild, Auflösung, VSync, Bildrate und
-Helligkeit.
+Helligkeit:
+
+![Einstellungen: Seite „Anzeige“](doku/bilder/einstellungen-anzeige.jpg)
 
 ## Steuerung
 
@@ -86,6 +88,12 @@ und wechselt von selbst zwischen Tastatur, Xbox und PlayStation.
 | Questlog | Q | RT | R2 |
 | Pausemenü | Esc | Start | Options |
 | Speichern und Laden | F11 oder im Pausemenü | im Pausemenü | im Pausemenü |
+
+| Belegung für Tastatur und Maus | Belegung für den Controller (hier Xbox) |
+|---|---|
+| ![Einstellungen: Seite „Steuerung“ mit Tastatur und Maus](doku/bilder/steuerung-tastatur.jpg) | ![Einstellungen: Seite „Steuerung“ mit Xbox-Controller](doku/bilder/steuerung-xbox.jpg) |
+
+Das Pausemenü:
 
 ![Das Pausemenü](doku/bilder/pausemenue.jpg)
 

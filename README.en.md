@@ -67,7 +67,9 @@ restart.
 | Full resolution, widescreen, larger view distance, steady picture, crisp text | Like the original: 640×480 in 4:3 with coarse pixels, no improvements |
 
 The same page has window or fullscreen, resolution, VSync, frame rate and
-brightness.
+brightness:
+
+![Settings: the “Anzeige” (display) page](doku/bilder/einstellungen-anzeige.jpg)
 
 ## Controls
 
@@ -88,6 +90,12 @@ switches between keyboard, Xbox and PlayStation by itself.
 | Quest log | Q | RT | R2 |
 | Pause menu | Esc | Start | Options |
 | Save and load | F11 or in the pause menu | in the pause menu | in the pause menu |
+
+| Bindings for keyboard and mouse | Bindings for the controller (Xbox shown) |
+|---|---|
+| ![Settings: the “Steuerung” (controls) page with keyboard and mouse](doku/bilder/steuerung-tastatur.jpg) | ![Settings: the “Steuerung” (controls) page with an Xbox controller](doku/bilder/steuerung-xbox.jpg) |
+
+The pause menu:
 
 ![The pause menu](doku/bilder/pausemenue.jpg)
 
