@@ -9,7 +9,7 @@ Auflösung, Breitbild, scharfe Schrift, Gamepad, neue Menüs.
 ![Das Hauptmenü](doku/bilder/hauptmenue.jpg)
 
 **Hier sind keine Spieldaten enthalten.** Du brauchst dein eigenes TechnoMage.
-Stand: Version 1.0 für Windows.
+Stand: Version 1.1 für Windows.
 
 [Für Spieler](#für-spieler) · [Für Entwickler](#für-entwickler) · [Lizenz](#lizenz)
 
