@@ -10,6 +10,19 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 import tpl_export
 
 FONTS = r'C:\Windows\Fonts'
+# Ohne Windows fehlen dessen Schriften: aehnliche freie aus dem Ordner schriften
+# (liegt nur dem Installer fuer Linux bei). Groessen passend zur Hoehe der Versalien.
+FREI = {'tahoma.ttf': ('DejaVuSansCondensed.ttf', 1), 'verdanab.ttf': ('DejaVuSans-Bold.ttf', 1),
+        'impact.ttf': ('Anton-Regular.ttf', .92)}
+
+
+def schrift(name):
+    """(Datei, Faktor fuer die Groesse) zu einer Schrift von Windows"""
+    if os.name == 'nt':
+        return os.path.join(FONTS, name), 1
+    datei, faktor = FREI[name]
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'schriften', datei), faktor
+
 
 # Zuordnung (gemessen mit font_match.py, vom Nutzer bestaetigt 28.10.2026):
 # Schriftname im Spiel -> (Datei, Groesse in px bei 1x, schwarzer Rand in px bei 1x,

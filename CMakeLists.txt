@@ -1,11 +1,16 @@
 # =============================================================================
-# TechnoMage - Hauptprogramm (Windows, 32 Bit) ohne Spielcode
+# TechnoMage - Hauptprogramm (Windows, 32 Bit) ohne Spielcode; Linux: cmake/Linux.cmake
 #
 # Enthaelt nur eigenen Code und die Laufzeit von pcrecomp. Der uebersetzte
 # Spielcode entsteht beim Spieler als spielcode.dll (konverter/), siehe
 # src/getrennt/spielcode.h. Gebaut wird mit paket.cmd.
 # =============================================================================
 cmake_minimum_required(VERSION 3.20)
+if(NOT CMAKE_HOST_WIN32)
+  project(TechnoMagePublish C)
+  include(cmake/Linux.cmake)
+  return()
+endif()
 project(TechnoMagePublish C CXX RC)
 
 if(NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)

@@ -45,7 +45,20 @@ def main():
             fenster |= {cpp(m[1]) for m in re.findall(r'\{ ' + WORT + ', ' + WORT + r' \}', b)}
     tab = {cpp(m[0]): tuple(cpp(x) for x in m[1:])
            for m in re.findall(r'\{ ' + WORT + r',\s*\{ ' + WORT + r',\s*' + WORT + r',\s*' + WORT + r'\} \}', lies(os.path.join(setup, 'texte.h')))}
-    for name, soll, ist in (('Konverter', python, TEXTE), ('Fenster', fenster, tab)):
+    # Fenster fuer Linux: eigene Texte und die aus texte.h
+    baum = ast.parse(lies(os.path.join(setup, 'linux', 'fenster.py')))
+    linux, eigene = set(), {}
+    for n in ast.walk(baum):
+        if isinstance(n, ast.Call) and getattr(n.func, 'id', '') == 'T' and len(n.args) == 2:
+            linux.add(ast.literal_eval(n.args[1]))
+        elif isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') in ('EIGENE', 'SCHRITT'):
+            v = ast.literal_eval(n.value)
+            if isinstance(v, dict):
+                eigene = v
+            else:
+                linux |= {s[1] for s in v}
+    fehler += ['Fenster Linux, ohne Uebersetzung: %r' % t for t in sorted(linux - set(eigene) - set(tab))]
+    for name, soll, ist in (('Konverter', python, TEXTE), ('Fenster', fenster, tab), ('Fenster Linux, eigene', linux - set(tab), eigene)):
         fehler += ['%s, ohne Uebersetzung: %r' % (name, t) for t in sorted(soll - set(ist))]
         fehler += ['%s, unbenutzt: %r' % (name, t) for t in sorted(set(ist) - soll)]
         fehler += ['%s, andere Platzhalter: %r' % (name, u) for en, t in ist.items() for u in t

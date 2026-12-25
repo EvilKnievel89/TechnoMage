@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Baut Hauptprogramm und Installer und packt alles in eine Datei fuer Spieler.
+"""Baut Hauptprogramm und Installer fuer Windows und packt alles in eine Datei fuer Spieler.
+(Linux: paket_linux.py)
 
 Nur fuer Entwickler; Spieler bekommen das Ergebnis, TechnoMage-Installer.exe.
 Darin steckt der Konverter samt Python und Compiler (src/setup/nutzlast.h).
@@ -25,12 +26,13 @@ INSTALLER = os.path.join(HIER, 'TechnoMage-Installer.exe')
 MARKE = '.tm_konverter'
 
 
-def setup_bilder():
+def setup_bilder(ziel=os.path.join(BAU, 'setup')):
     """Bilder fuer den Installer, mit denselben Mitteln wie die Menuebilder."""
-    ziel = os.path.join(BAU, 'setup')
     os.makedirs(ziel, exist_ok=True)
     sys.dont_write_bytecode = True
-    sys.path[:0] = [os.path.join(WERK, 'python-pakete'), os.path.join(HIER, 'konverter', 'scripts')]
+    if os.name == 'nt':                 # unter Linux ist Pillow im mitgelieferten Python
+        sys.path.insert(0, os.path.join(WERK, 'python-pakete'))
+    sys.path.insert(0, os.path.join(HIER, 'konverter', 'scripts'))
     from PIL import Image
     import make_menu
     bilder = os.path.join(HIER, 'konverter', 'bilder')
@@ -47,6 +49,7 @@ def setup_bilder():
     symbol = rad.resize((256, 256), Image.LANCZOS)
     k = kern.resize((96, 96), Image.LANCZOS)
     symbol.alpha_composite(k, (80, 80))
+    symbol.save(os.path.join(ziel, 'symbol.png'))
     symbol.save(os.path.join(ziel, 'setup.ico'), sizes=[(n, n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)])
     shutil.copyfile(os.path.join(bilder, 'IMFeENsc28P.ttf'), os.path.join(ziel, 'schrift.ttf'))
 
@@ -121,7 +124,7 @@ def paket():
     kern = os.path.join(ZIEL, 'konverter')
     os.makedirs(ZIEL)
     open(os.path.join(ZIEL, MARKE), 'w').close()
-    shutil.copytree(os.path.join(HIER, 'konverter'), kern, ignore=shutil.ignore_patterns('__pycache__'))
+    shutil.copytree(os.path.join(HIER, 'konverter'), kern, ignore=shutil.ignore_patterns('__pycache__', 'schriften'))
     for teil in ('tools', 'runtime/recomp32/recomp_types.h', 'LICENSE', 'NOTICE'):
         a, b = os.path.join(HIER, 'pcrecomp', teil), os.path.join(kern, 'pcrecomp', teil)
         if os.path.isdir(a):

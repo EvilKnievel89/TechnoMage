@@ -3,13 +3,13 @@
 # TechnoMage-Installer
 
 Macht aus der eigenen CD oder Installation von „TechnoMage – Die Rückkehr der
-Ewigkeit“ (Sunflowers, 2000) ein Spiel, das unter heutigem Windows läuft: hohe
+Ewigkeit“ (Sunflowers, 2000) ein Spiel, das unter heutigem Windows und Linux läuft: hohe
 Auflösung, Breitbild, scharfe Schrift, Gamepad, neue Menüs.
 
 ![Das Hauptmenü](doku/bilder/hauptmenue.jpg)
 
 **Hier sind keine Spieldaten enthalten.** Du brauchst dein eigenes TechnoMage.
-Stand: Version 1.1 für Windows.
+Stand: Version 1.1 für Windows, erste Fassung für Linux.
 
 [Für Spieler](#für-spieler) · [Für Entwickler](#für-entwickler) · [Lizenz](#lizenz)
 
@@ -20,10 +20,11 @@ Stand: Version 1.1 für Windows.
 ## Herunterladen
 
 **[Zur Download-Seite](https://github.com/EvilKnievel89/TechnoMage/releases)** –
-dort beim neuesten Eintrag unter „Assets“ nur die Datei
-**`TechnoMage-Installer.exe`** laden. „Source code“ brauchst du nicht. Es muss
-nichts weiter installiert werden. Der Installer spricht Deutsch, Englisch,
-Französisch, Italienisch oder Spanisch, je nach Sprache von Windows.
+dort beim neuesten Eintrag unter „Assets“ nur eine Datei laden:
+**`TechnoMage-Installer.exe`** für Windows oder **`TechnoMage-Installer.run`** für
+Linux. „Source code“ brauchst du nicht. Es muss nichts weiter installiert werden.
+Der Installer spricht Deutsch, Englisch, Französisch, Italienisch oder Spanisch, je
+nach Sprache des Systems.
 
 ## Was du brauchst
 
@@ -36,14 +37,20 @@ Französisch, Italienisch oder Spanisch, je nach Sprache von Windows.
   benutzt er nicht.
 - **Windows 10 oder 11** (64 Bit) und eine Grafikkarte mit OpenGL 3.3. Getestet
   ist bisher nur Windows 11.
+- **Oder ein neueres Linux** auf einem 64-Bit-PC (x86_64) mit glibc ab 2.38, etwa
+  Debian 13, Ubuntu 24.04 oder Fedora 39, dazu OpenGL 3.3 und ein Desktop mit X11 oder
+  Wayland. Getestet ist bisher nur Debian 13 unter Windows (WSL).
 - **Etwa 2 GB freien Platz** am Ziel (mit allen fünf Sprachen 2,6 GB), während der Installation dazu 0,4 GB auf
   dem Laufwerk mit dem Temp-Ordner.
 
 ## Installieren
 
-1. **`TechnoMage-Installer.exe` starten.** Die Datei ist nicht signiert, Windows
-   kann deshalb beim ersten Start warnen. Die Prüfsumme (SHA-256) steht auf der
-   Download-Seite.
+1. **Installer starten.**
+   - Windows: `TechnoMage-Installer.exe`. Die Datei ist nicht signiert, Windows kann
+     deshalb beim ersten Start warnen. Die Prüfsumme (SHA-256) steht auf der
+     Download-Seite.
+   - Linux: im Terminal `sh TechnoMage-Installer.run`, ohne `sudo`. Oder die Datei in
+     den Eigenschaften ausführbar machen und als Programm ausführen.
 2. **Quelle wählen:** „CD-Image …“ oder „Ordner oder CD …“, oder die Datei bzw.
    den Ordner auf das Fenster ziehen. Eine eingelegte oder eingebundene CD findet
    der Installer selbst. Ein Haken zeigt, dass die Ausgabe passt.
@@ -53,7 +60,8 @@ Französisch, Italienisch oder Spanisch, je nach Sprache von Windows.
 3. **Ziel wählen** und „Installieren“ drücken.
 4. **Warten.** Der Code des Spiels wird auf deinem Rechner übersetzt. Auf dem
    Entwicklungsrechner dauert das 2 Minuten, ältere Rechner brauchen länger.
-5. **Spielen:** über die Verknüpfung auf dem Desktop oder im Startmenü.
+5. **Spielen:** über die Verknüpfung auf dem Desktop oder im Startmenü bzw.
+   Anwendungsmenü.
 
 | Quelle und Ziel wählen | Installation läuft |
 |---|---|
@@ -79,7 +87,7 @@ Helligkeit:
 ## In einer anderen Sprache spielen
 
 War beim Installieren die englische, französische, italienische oder spanische
-Verkaufsversion dabei, startet das Spiel in der Sprache von Windows. Gehört die nicht
+Verkaufsversion dabei, startet das Spiel in der Sprache des Systems. Gehört die nicht
 dazu, startet es auf Englisch, ohne Englisch auf Deutsch. Umstellen kannst du sie
 unter „Einstellungen“ → „Spiel“, auch mitten im Spiel: Menüs, Texte und
 Sprachausgabe wechseln sofort. Wer das Spiel schon mit einer älteren Version
@@ -125,9 +133,11 @@ Das Pausemenü:
 - **Das Spiel startet nicht oder macht Fehler:** Meldungen stehen in
   `Gespeicherte Spiele\TechnoMage\TechnoMage.log`, bei jedem Start neu. Hänge die
   Datei an, wenn du ein
-  [Problem meldest](https://github.com/EvilKnievel89/TechnoMage/issues).
+  [Problem meldest](https://github.com/EvilKnievel89/TechnoMage/issues). Unter Linux
+  erscheinen die Meldungen im Terminal, wenn du dort `tm_recomp` im Spielordner startest.
 - **Deinstallieren:** Spielordner und Verknüpfungen löschen. Spielstände und
-  Einstellungen liegen getrennt davon in `Gespeicherte Spiele\TechnoMage`.
+  Einstellungen liegen getrennt davon in `Gespeicherte Spiele\TechnoMage`, unter Linux in
+  `~/.local/share/TechnoMage`.
 
 ---
 
@@ -144,7 +154,8 @@ Menüs bereit.
 
 Ablauf: Prüfsummen prüfen → Dateien kopieren → Menübilder und Schriften aus den
 Spieldateien erzeugen → `TechnoMage.exe` entpacken und nach C übersetzen →
-`spielcode.dll` bauen.
+`spielcode.dll` bauen. Unter Linux heißt sie `spielcode.so`; das Hauptprogramm ist
+dort ein 64-Bit-Programm (pcrecomps Laufzeit `win32hle`).
 
 ## Aufbau
 
@@ -152,15 +163,20 @@ Spieldateien erzeugen → `TechnoMage.exe` entpacken und nach C übersetzen →
 |---|---|
 | `src/host` | Hauptprogramm: Grafik, Ton, Eingabe, Menüs |
 | `src/getrennt` | Schnittstelle zwischen Hauptprogramm und Spielcode |
-| `src/setup` | das Installationsprogramm (Fenster und Entpacker) |
+| `src/host/lin`, `src/getrennt/linux` | die Teile davon nur für Linux |
+| `src/setup` | das Installationsprogramm (Fenster und Entpacker) für Windows |
+| `src/setup/linux` | dasselbe für Linux: Startskript und Fenster (Python, SDL2) |
 | `konverter` | der Konverter (Python), den der Installer unsichtbar startet |
 | `konverter/katalog` | Adressen der Funktionen in der `TechnoMage.exe`, Namen und Prüfsummen der Spieldateien und der Dateien für weitere Sprachen |
 | `konverter/bilder` | Hintergrundbild (mit KI erzeugt) und Menüschrift |
+| `konverter/schriften` | freie Schriften, unter Linux statt Tahoma, Verdana und Impact |
 | `pcrecomp` | benötigte Teile von pcrecomp |
 | `Lizenzen` | Lizenzen fremder Bestandteile |
 | `doku/bilder` | Bilder für diese Seite |
 
 ## Selbst bauen
+
+### Windows
 
 Nötig sind Visual Studio 2022 oder neuer (C++ für x86, CMake), Python 3.14
 (64 Bit, von python.org) und dieser Ordner `werkzeuge` (nicht im Repository):
@@ -183,6 +199,26 @@ Windows; `--sprache de|en|fr|it|es` wählt sie fest. Die Texte auf Französisch,
 Italienisch und Spanisch stehen in `src/setup/texte.h` und `konverter/texte.py`;
 `python konverter/pruefe_texte.py` prüft, ob welche fehlen.
 
+### Linux
+
+Gebaut wird unter Debian 13 (auch im WSL) mit `build-essential cmake ninja-build nasm
+pkg-config dpkg-dev libsdl2-dev libopenal-dev`. Zu `werkzeuge/python-pakete` und
+`werkzeuge/bibliotheken/khronos` von oben kommen:
+
+| Pfad | Inhalt |
+|---|---|
+| `werkzeuge/linux/download` | `zig-x86_64-linux-0.17.1.tar.xz`, `cpython-3.14.*-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz` (python-build-standalone), `SDL2-2.32.10.tar.gz`, die Linux-Wheels von `pillow==13.0.0` und `capstone==5.0.9`, `DejaVuSerifCondensed.ttf` |
+| `werkzeuge/linux/wine-include` | `include/windows` von Wine 10.0 (nur Header zum Bauen) |
+
+```sh
+python3 paket_linux.py
+```
+
+Ergebnis ist `TechnoMage-Installer.run`: ein Shellskript mit angehängtem Archiv. Es
+entpackt sich nach `~/.cache` und räumt beim Beenden auf. ffmpeg (nur Bink) lädt und baut
+`bibliotheken_linux.sh` beim ersten Mal aus dem Debian-Quellpaket. Texte nur für Linux
+stehen in `src/setup/linux/fenster.py`.
+
 ## Konverter ohne Fenster
 
 ```powershell
@@ -191,7 +227,12 @@ python konverter/konverter.py QUELLE --zweite QUELLE --ziel ORDNER
 
 `QUELLE` darf auch ein Ordner mit mehreren Images sein. `--zweite` ist nur bei
 beschädigten Quellen nötig, `--pruefen` prüft nur.
-`--sprache de|en|fr|it|es` gilt auch hier.
+`--sprache de|en|fr|it|es` gilt auch hier. Unter Linux geht das auch mit dem fertigen
+Installer, etwa auf einem Rechner ohne Desktop:
+
+```sh
+sh TechnoMage-Installer.run --konsole QUELLE --ziel ORDNER
+```
 
 ---
 

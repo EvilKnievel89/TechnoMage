@@ -150,5 +150,5 @@ TEXTE = {
         'attività parallele (predefinito: secondo processore e memoria)',
         'tareas paralelas (por defecto: según el procesador y la memoria)'),
     'keep intermediate files': ('garder les fichiers intermédiaires', 'conserva i file intermedi', 'conservar los archivos intermedios'),
-    'default: same as Windows': ('par défaut\u00a0: comme Windows', 'predefinito: come Windows', 'por defecto: como Windows'),
+    'default: same as the system': ('par défaut\u00a0: comme le système', 'predefinito: come il sistema', 'por defecto: como el sistema'),
 }

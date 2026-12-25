@@ -9,6 +9,9 @@ __pycache__/
 
 # Spieldateien und daraus erzeugter Code gehoeren nie ins Repository
 *.exe
+*.run
+*.so
+*.so.*
 *.dll
 *.obj
 *.o

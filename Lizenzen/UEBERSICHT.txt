@@ -15,6 +15,12 @@ Im Spiel (Ordner des fertigen Spiels; die Schrift auch im Installer)
   IM Fell English SC           SIL OFL 1.1   IM-Fell-English-SC.txt
   MinGW-w64-Laufzeit           siehe Datei   MinGW-w64.txt
 
+  Nur unter Linux (OpenAL Soft hier 1.24.2 aus Debian)
+  ffmpeg, nur Bink             LGPL 2.1+     FFmpeg-LGPL.txt
+                               fest eingebaut, Quelltext und Bauanleitung stehen dort
+  DejaVu Sans / Serif          frei          DejaVu.txt
+  Anton                        SIL OFL 1.1   Anton.txt
+
 Nur im Installer
   TechnoMageRecomp, rc-unpack und rc-media   MIT   TechnoMageRecomp.txt
     (GameRecomp; nach Python uebertragen in konverter/upx.py und konverter/quelle.py)

@@ -47,7 +47,7 @@ WIDE = {'LB', 'RB', 'LT', 'RT', 'BACK', 'START', 'TOUCHPAD'}
 KNOPF_W, KNOPF_H, ROUND_W = 29, 21, 21  # Masse der Tastenbilder des Spiels (breit 29 x 21)
 KFG_MAX = 0x1130                        # Platz im Speicher des Spiels
 SS = 4                                  # Ueberabtastung
-FONT = os.path.join(tm_fonts.FONTS, 'verdanab.ttf')
+FONT = tm_fonts.schrift('verdanab.ttf')[0]
 
 # Farben: Dialoge (graue Tasten des Spiels daneben) und Menues (Messing)
 DIALOG = {'rand': (10, 10, 14), 'saum': (176, 176, 184), 'flaeche': (46, 46, 54), 'zeichen': (240, 240, 244)}

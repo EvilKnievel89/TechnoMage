@@ -4,15 +4,15 @@
 
 Turns your own CD or installation of “TechnoMage – Die Rückkehr der Ewigkeit”
 (TechnoMage: Return of Eternity, Sunflowers, 2000) into a game that runs on
-current Windows: high resolution, widescreen, crisp text, gamepad, new menus.
+current Windows and Linux: high resolution, widescreen, crisp text, gamepad, new menus.
 
 ![The main menu](doku/bilder/hauptmenue.en.jpg)
 
 **No game data is included here.** You need your own copy of TechnoMage.
-Status: version 1.1 for Windows.
+Status: version 1.1 for Windows, first version for Linux.
 
 > **Language:** The installer speaks English, French, German, Italian or Spanish,
-> depending on the language of Windows. The game itself is based on a German edition.
+> depending on the language of the system. The game itself is based on a German edition.
 > To play it in another language, you also need an image of that retail version, see
 > [Playing in another language](#playing-in-another-language).
 
@@ -25,8 +25,9 @@ Status: version 1.1 for Windows.
 ## Download
 
 **[Go to the download page](https://github.com/EvilKnievel89/TechnoMage/releases)**
-and get only **`TechnoMage-Installer.exe`**, listed under “Assets” of the newest
-entry. You do not need “Source code”. Nothing else has to be installed.
+and get only one file, listed under “Assets” of the newest entry:
+**`TechnoMage-Installer.exe`** for Windows or **`TechnoMage-Installer.run`** for Linux.
+You do not need “Source code”. Nothing else has to be installed.
 
 ## What you need
 
@@ -38,13 +39,19 @@ entry. You do not need “Source code”. Nothing else has to be installed.
   provide replacements for damaged files. Their copy-protected EXE is not used.
 - **Windows 10 or 11** (64-bit) and a graphics card with OpenGL 3.3. So far only
   Windows 11 has been tested.
+- **Or a recent Linux** on a 64-bit PC (x86_64) with glibc 2.38 or newer, such as Debian 13,
+  Ubuntu 24.04 or Fedora 39, with OpenGL 3.3 and an X11 or Wayland desktop. So far only
+  Debian 13 on Windows (WSL) has been tested.
 - **About 2 GB of free space** at the destination (2.6 GB with all five languages), plus 0.4 GB on the drive with
   the temp folder during installation.
 
 ## Installing
 
-1. **Start `TechnoMage-Installer.exe`.** The file is not signed, so Windows may
-   show a warning on first start. The checksum (SHA-256) is on the download page.
+1. **Start the installer.**
+   - Windows: `TechnoMage-Installer.exe`. The file is not signed, so Windows may show a
+     warning on first start. The checksum (SHA-256) is on the download page.
+   - Linux: run `sh TechnoMage-Installer.run` in a terminal, without `sudo`. Or make the
+     file executable in its properties and run it as a program.
 2. **Choose the source:** “CD image …” or “Folder or CD …”, or drag the file or
    folder onto the window. The installer finds an inserted or mounted CD by itself.
    A check mark shows that the edition fits.
@@ -54,7 +61,7 @@ entry. You do not need “Source code”. Nothing else has to be installed.
 3. **Choose the destination** and press “Install”.
 4. **Wait.** The game's code is translated on your computer. This takes 2 minutes
    on the development machine; older computers need longer.
-5. **Play:** use the shortcut on the desktop or in the Start menu.
+5. **Play:** use the shortcut on the desktop or in the Start or application menu.
 
 | Choosing source and destination | Installation in progress |
 |---|---|
@@ -81,7 +88,7 @@ brightness:
 ## Playing in another language
 
 If the English, French, Italian or Spanish retail version was among the images when
-installing, the game starts in the language of Windows. If that one is not installed,
+installing, the game starts in the language of the system. If that one is not installed,
 it starts in English, or in German without the English version. You can change it under
 “Settings” → “Game” → “Language” (German: “Einstellungen” → “Spiel” → “Sprache”).
 This also works in the middle of the game: menus, texts and voices change immediately.
@@ -130,8 +137,10 @@ to the main menu.
 - **The game does not start or misbehaves:** Messages are in
   `Saved Games\TechnoMage\TechnoMage.log`, rewritten on every start. Attach that
   file when you [report a problem](https://github.com/EvilKnievel89/TechnoMage/issues).
+  On Linux the messages appear in the terminal if you start `tm_recomp` in the game folder there.
 - **Uninstalling:** Delete the game folder and the shortcuts. Saved games and
-  settings are kept separately in `Saved Games\TechnoMage`.
+  settings are kept separately in `Saved Games\TechnoMage`, on Linux in
+  `~/.local/share/TechnoMage`.
 
 ---
 
@@ -148,6 +157,8 @@ input and menus.
 
 Steps: verify checksums → copy files → create menu images and fonts from the game
 files → unpack `TechnoMage.exe` and translate it to C → build `spielcode.dll`.
+On Linux it is called `spielcode.so`, and the main program is a 64-bit program there
+(pcrecomp's `win32hle` runtime).
 
 Source comments are in German.
 
@@ -157,15 +168,20 @@ Source comments are in German.
 |---|---|
 | `src/host` | main program: graphics, sound, input, menus |
 | `src/getrennt` | interface between main program and game code |
-| `src/setup` | the installer (window and unpacker) |
+| `src/host/lin`, `src/getrennt/linux` | the Linux-only parts of these |
+| `src/setup` | the installer for Windows (window and unpacker) |
+| `src/setup/linux` | the same for Linux: start script and window (Python, SDL2) |
 | `konverter` | the converter (Python), started invisibly by the installer |
 | `konverter/katalog` | addresses of the functions in `TechnoMage.exe`, names and checksums of the game files and the files for other languages |
 | `konverter/bilder` | background image (AI-generated) and menu font |
+| `konverter/schriften` | free fonts, used on Linux in place of Tahoma, Verdana and Impact |
 | `pcrecomp` | the required parts of pcrecomp |
 | `Lizenzen` | licenses of third-party components |
 | `doku/bilder` | images for this page |
 
 ## Building it yourself
+
+### Windows
 
 You need Visual Studio 2022 or newer (C++ for x86, CMake), Python 3.14 (64-bit,
 from python.org) and this `werkzeuge` (“tools”) folder, which is not in the
@@ -189,6 +205,26 @@ The language follows Windows; `--sprache de|en|fr|it|es` sets it.
 The French, Italian and Spanish texts are in `src/setup/texte.h` and
 `konverter/texte.py`; `python konverter/pruefe_texte.py` checks for missing ones.
 
+### Linux
+
+Build on Debian 13 (WSL works too) with `build-essential cmake ninja-build nasm pkg-config
+dpkg-dev libsdl2-dev libopenal-dev`. In addition to `werkzeuge/python-pakete` and
+`werkzeuge/bibliotheken/khronos` from above you need:
+
+| Path | Contents |
+|---|---|
+| `werkzeuge/linux/download` | `zig-x86_64-linux-0.17.1.tar.xz`, `cpython-3.14.*-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz` (python-build-standalone), `SDL2-2.32.10.tar.gz`, the Linux wheels of `pillow==13.0.0` and `capstone==5.0.9`, `DejaVuSerifCondensed.ttf` |
+| `werkzeuge/linux/wine-include` | `include/windows` of Wine 10.0 (headers for building only) |
+
+```sh
+python3 paket_linux.py
+```
+
+The result is `TechnoMage-Installer.run`, a shell script with an archive attached. It unpacks
+itself to `~/.cache` and cleans up when it ends. On the first run `bibliotheken_linux.sh`
+downloads the Debian source package of ffmpeg and builds it (Bink only). Texts used only on
+Linux are in `src/setup/linux/fenster.py`.
+
 ## Converter without a window
 
 ```powershell
@@ -197,7 +233,12 @@ python konverter/konverter.py SOURCE --zweite SOURCE --ziel FOLDER
 
 `SOURCE` may also be a folder with several images. `--zweite` (second source) is only
 needed for damaged sources, `--ziel` is the
-destination, `--pruefen` only checks. `--sprache de|en|fr|it|es` works here too.
+destination, `--pruefen` only checks. `--sprache de|en|fr|it|es` works here too. On Linux
+the finished installer can do this as well, for example on a computer without a desktop:
+
+```sh
+sh TechnoMage-Installer.run --konsole SOURCE --ziel FOLDER
+```
 
 ---
 

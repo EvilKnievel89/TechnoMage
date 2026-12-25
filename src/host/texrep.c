@@ -14,7 +14,8 @@
  * scripts/make_hd_fonts.py). Texturkoordinaten sind in Direct3D normiert,
  * eine groessere Textur mit gleichem Bild passt also ohne weitere Aenderung.
  * Das Ergebnis (auch "kein Ersatz") wird je Surface gemerkt; legt das Spiel
- * neue Texturen an (Levelwechsel), wird alles verworfen.
+ * neue Texturen an (Levelwechsel), wird alles verworfen. Ebenso, wenn sich
+ * hd\neu.txt aendert: so zeigt scripts/hdtex.py neue Bilder im laufenden Spiel.
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -42,12 +43,21 @@ static unsigned g_hits;
 static struct { tm_surf* key; tm_surf* hd; } g_cache[CACHE];
 static unsigned g_used;
 
-void tm_texrep_init(const char* game_dir) {
+static char g_signal[32];             /* Inhalt von hd\neu.txt */
+
+static void read_signal(char* out, size_t n) {
+    char path[MAX_PATH];
+    snprintf(path, sizeof path, "%s\\neu.txt", g_dir);
+    FILE* f = tm_plat_fopen(path, "rb");
+    size_t k = f ? fread(out, 1, n - 1, f) : 0;
+    if (f) fclose(f);
+    out[k] = 0;
+}
+
+static void scan(void) {
     char pat[MAX_PATH];
     WIN32_FIND_DATAA fd;
     unsigned n = 0;
-    if (tm_texrep_off) return;
-    snprintf(g_dir, sizeof g_dir, "%s\\hd", game_dir);
     snprintf(pat, sizeof pat, "%s\\*.tga", g_dir);
     HANDLE h = FindFirstFileA(pat, &fd);
     if (h != INVALID_HANDLE_VALUE) {
@@ -56,6 +66,27 @@ void tm_texrep_init(const char* game_dir) {
     }
     g_ready = n > 0;
     fprintf(stderr, "[hd] %u HD-Texturen in %s%s\n", n, g_dir, g_ready ? "" : " (Ersatz aus)");
+}
+
+void tm_texrep_init(const char* game_dir) {
+    if (tm_texrep_off) return;
+    snprintf(g_dir, sizeof g_dir, "%s\\hd", game_dir);
+    read_signal(g_signal, sizeof g_signal);
+    scan();
+}
+
+/* Einmal je Sekunde: hat hdtex.py den Ordner geaendert? */
+static void check_signal(void) {
+    static DWORD last;
+    char now[sizeof g_signal];
+    DWORD t = GetTickCount();
+    if (!g_dir[0] || t - last < 1000) return;
+    last = t;
+    read_signal(now, sizeof now);
+    if (!now[0] || !strcmp(now, g_signal)) return;
+    strcpy(g_signal, now);
+    tm_texrep_invalidate();
+    scan();
 }
 
 int tm_texrep_enabled(void) { return g_ready; }
@@ -141,7 +172,9 @@ static tm_surf* lookup(tm_surf* s) {
 }
 
 tm_surf* tm_texrep_get(tm_surf* s) {
-    if (!g_ready || !tm_texrep_on || !s) return s;
+    if (!tm_texrep_on || !s) return s;
+    check_signal();
+    if (!g_ready) return s;
     unsigned i = (unsigned)(((uintptr_t)s >> 4) * 2654435761u) % CACHE;
     for (unsigned k = 0; k < CACHE; k++, i = (i + 1) % CACHE) {
         if (g_cache[i].key == s) return g_cache[i].hd ? g_cache[i].hd : s;

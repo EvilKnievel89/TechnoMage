@@ -1,8 +1,8 @@
-"""Spielcode erzeugen: TechnoMage_entpackt.exe -> C -> spielcode.dll.
+"""Spielcode erzeugen: TechnoMage_entpackt.exe -> C -> spielcode.dll (Linux: spielcode.so).
 
 Die Uebersetzung selbst steht in run_lift.py und pcrecomp. Hier laeuft sie auf
 mehrere Prozesse verteilt, und das Ergebnis wird mit dem beiliegenden Zig (das
-einen C-Compiler enthaelt) zu einer 32-Bit-DLL.
+einen C-Compiler enthaelt) zu einer 32-Bit-DLL, unter Linux zu einer 64-Bit-Bibliothek.
 """
 import concurrent.futures as cf
 import multiprocessing as mp
@@ -15,6 +15,7 @@ os.environ.setdefault('PCRECOMP', os.path.join(HIER, 'pcrecomp') if os.path.isdi
                       else os.path.join(os.path.dirname(HIER), 'pcrecomp'))
 import run_lift                                                     # noqa: E402
 from capstone import CS_ARCH_X86, CS_MODE_32, Cs                    # noqa: E402
+import system                                                       # noqa: E402
 from sprache import T                                               # noqa: E402
 
 VERSION = 1                     # wie TM_SPIELCODE_VERSION in src/getrennt/spielcode.h
@@ -56,6 +57,10 @@ def kopfdatei(ziel):
     """recomp_types.h fuer die DLL: Register und Zustand kommen aus dem Programm."""
     with open(os.path.join(os.environ['PCRECOMP'], 'runtime', 'recomp32', 'recomp_types.h'), encoding='utf-8') as f:
         s = f.read()
+    if not system.WINDOWS:              # die .so findet alles ueber die Symboltabelle des Programms
+        with open(os.path.join(ziel, 'recomp_types.h'), 'w', encoding='utf-8') as f:
+            f.write(s)
+        return
     dll = 'extern __declspec(dllimport) '
     s, n = re.subn(r'^extern (?=(?:uint(?:16|32|64)_t|double|int|xmm_t)\b)', dll, s, flags=re.M)
     s, a = re.subn(r'^RECOMP_WEAK (?=uint32_t g_flag_k|uint32_t g_backedges|void \(\*recomp_yield_hook)', dll, s, flags=re.M)
@@ -110,24 +115,29 @@ def erzeugen(exe, ziel, kerne, melde):
         f.write('#include "recomp_types.h"\n#include "recomp_funcs.h"\n'
                 'static const recomp_dispatch_entry_t tabelle[] = {\n'
                 + ''.join('    { 0x%08Xu, %s },\n' % (a, n) for _, a, n in chunk) + '};\n'
-                '__declspec(dllexport) const recomp_dispatch_entry_t* tm_spielcode(uint32_t version, uint32_t* zahl) {\n'
+                '%s const recomp_dispatch_entry_t* tm_spielcode(uint32_t version, uint32_t* zahl) {\n'
                 '    *zahl = version == %du ? sizeof tabelle / sizeof tabelle[0] : 0;\n'
-                '    return *zahl ? tabelle : 0;\n}\n' % VERSION)
+                '    return *zahl ? tabelle : 0;\n}\n' % ('__declspec(dllexport)' if system.WINDOWS else '__attribute__((visibility("default")))', VERSION))
     return dateien + ['tabelle.c']
 
 
-OPTIONEN = ['-target', 'x86-windows-gnu', '-mcpu=pentium4', '-O2', '-fno-strict-aliasing', '-fwrapv',
-            '-fno-sanitize=undefined', '-ffp-contract=off', '-w', '-DRECOMP_RETADDR=0u', '-DRECOMP_FLAT_MEMORY',
-            '-DRECOMP_LOCAL_REGS']
+OPTIONEN = ['-O2', '-fno-strict-aliasing', '-fwrapv', '-fno-sanitize=undefined', '-ffp-contract=off', '-w',
+            '-DRECOMP_RETADDR=0u', '-DRECOMP_LOCAL_REGS']
+if system.WINDOWS:
+    OPTIONEN += ['-target', 'x86-windows-gnu', '-mcpu=pentium4', '-DRECOMP_FLAT_MEMORY']
+else:                           # Speicher des Spiels als Block an fester Stelle, wie in cmake/Linux.cmake
+    OPTIONEN += ['-target', 'x86_64-linux-gnu.2.38', '-mcpu=x86_64', '-fPIC', '-fvisibility=hidden',
+                 '-DRECOMP_MEM_BASE=0x100000000000ull']
 
 
 def uebersetzen(zig, ordner, dateien, bibliothek, dll, kerne, melde):
+    """bibliothek: Importbibliothek des Hauptprogramms, nur Windows"""
     env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=os.path.join(ordner, 'zig-cache'),
                ZIG_LOCAL_CACHE_DIR=os.path.join(ordner, 'zig-cache'))
 
     def lauf(*args):
         r = subprocess.run([zig, 'cc'] + OPTIONEN + list(args), cwd=ordner, env=env, capture_output=True, text=True,
-                           encoding='utf-8', errors='replace', creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+                           encoding='utf-8', errors='replace', **system.RUHIG)
         if r.returncode:
             raise RuntimeError('Compiler: ' + r.stderr.strip()[-3000:])
 
@@ -147,4 +157,4 @@ def uebersetzen(zig, ordner, dateien, bibliothek, dll, kerne, melde):
             raise
     with open(os.path.join(ordner, 'objekte.txt'), 'w') as f:
         f.write('\n'.join(d[:-2] + '.o' for d in dateien))
-    lauf('-shared', '-s', '-o', dll, '@objekte.txt', bibliothek)
+    lauf('-shared', '-s', '-o', dll, '@objekte.txt', *([bibliothek] if bibliothek else []))

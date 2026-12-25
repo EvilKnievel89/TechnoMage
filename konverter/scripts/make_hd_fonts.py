@@ -73,7 +73,8 @@ def main():
             for f in flist:
                 ttf, size, rand, fett = tm_fonts.MAPPING[f['name']]
                 fill, randfarbe = tm_fonts.FARBEN.get(f['name'], ((255, 255, 255, 255), (0, 0, 0, 255)))
-                ttf = os.path.join(tm_fonts.FONTS, ttf)
+                ttf, faktor = tm_fonts.schrift(ttf)
+                size *= faktor
                 table = tm_fonts.glyph_table(f)
                 base = tm_fonts.baseline(table, rand)
                 for ch, (g, u, v, w, h, yo) in table.items():

@@ -24,7 +24,6 @@ Zeile eine Meldung, Felder durch Tabulator getrennt, Zeilenumbruch als \\n:
 """
 import argparse
 import concurrent.futures as cf
-import ctypes
 import hashlib
 import multiprocessing as mp
 import os
@@ -38,6 +37,7 @@ if HIER not in sys.path:                # das beiliegende Python hat einen feste
     sys.path.insert(0, HIER)
 import quelle as q                                                  # noqa: E402
 import sprache                                                      # noqa: E402
+import system                                                       # noqa: E402
 from quelle import Abbruch                                          # noqa: E402
 from sprache import T                                               # noqa: E402
 
@@ -54,8 +54,8 @@ SPRACHEN = {'Eng': ('Englisch', 'English'), 'Fra': ('Franz\u00f6sisch', 'French'
 ORDNER = ('Gfx', 'Lev', 'Rul', 'Sfx', 'Txt', 'Mov', 'Mus', 'Spc')
 EINSTELLUNG = 'TECHMAGE.CFG'            # gibt es nur, wenn der Spieler sie angelegt hat
 VERZICHTBAR = ('music.cfg', 'technomage.ico', 'handbuch.pdf', 'steuerung.pdf', 'readme.rtf')
-EIGENES = ('TechnoMage_entpackt.exe', 'tm_recomp.exe', 'spielcode.dll', 'SDL2.dll', 'OpenAL32.dll',
-           'hd', 'menue', 'Lizenzen', '_arbeit')
+BEILAGEN = ('SDL2.dll', 'OpenAL32.dll') if system.WINDOWS else ('lib', 'TechnoMage.png')
+EIGENES = ('TechnoMage_entpackt.exe', system.PROGRAMM, system.SPIELCODE, *BEILAGEN, 'hd', 'menue', 'Lizenzen', '_arbeit')
 ARBEITSPLATZ = 900 * 1000 * 1000        # Zwischendateien und erzeugte Bilder (gemessen 0,8 GB)
 
 # Deutsch, Englisch, Sekunden auf dem Entwicklungsrechner
@@ -265,17 +265,12 @@ def mangel(fehlt):
              'Please provide a second source that has them intact: an installation, the CD or another image.') % (n, namen)
 
 
-def laufwerk_optisch(pfad):
-    d = os.path.splitdrive(os.path.abspath(pfad))[0]
-    return bool(d) and ctypes.windll.kernel32.GetDriveTypeW(d + '\\') == 5
-
-
 def pruefen(a, z):
     b = Bestand(a.quellen)
     b.programm()
     z.melde('Q', b.quellen[0].text())
     # Von einer echten CD dauert das Lesen Minuten: dort erst beim Kopieren pruefen
-    lesen = not any(laufwerk_optisch(k.pfad) for k in b.quellen)
+    lesen = not any(system.optisch(k.pfad) for k in b.quellen)
     fehlt = b.fehlend((lambda v: z.melde('P', '%.3f' % v)) if a.maschine else (lambda v: None), lesen)
     if fehlt:
         z.melde(*maengel(fehlt))
@@ -345,7 +340,7 @@ def kopieren(b, ziel, z):
     fertig, fehlt = 0, []
 
     def ablegen(name, d):
-        p = os.path.join(ziel, name)
+        p = system.ort(ziel, name)
         try:
             with open(p, 'rb') as f:
                 if f.read() == d:
@@ -360,7 +355,7 @@ def kopieren(b, ziel, z):
         if name == EXE:
             return True                 # gebraucht wird nur ihr entpackter Inhalt
         try:                            # schon da, etwa vom letzten Versuch
-            with open(os.path.join(ziel, name), 'rb') as f:
+            with open(system.ort(ziel, name), 'rb') as f:
                 if q.summe(f.read()) == b.soll[name][1]:
                     return True
         except OSError:
@@ -370,7 +365,7 @@ def kopieren(b, ziel, z):
             ablegen(name, d)
         return d is not None
     # von der CD der Reihe nach, sonst springt der Lesekopf
-    with cf.ThreadPoolExecutor(1 if any(laufwerk_optisch(k.pfad) for k in b.quellen) else 4) as pool:
+    with cf.ThreadPoolExecutor(1 if any(system.optisch(k.pfad) for k in b.quellen) else 4) as pool:
         for name, da in zip(b.soll, pool.map(eine, b.soll)):
             if not da and name.lower() not in VERZICHTBAR:
                 fehlt.append(name)
@@ -418,12 +413,7 @@ def bilder(ziel, arbeit, z):
 
 def kerne_vorgabe():
     """Alle bis auf einen; je Kern 300 MB Speicher, dazu 1,6 GB fuer den Konverter (gemessen)."""
-    class Speicher(ctypes.Structure):
-        _fields_ = [('laenge', ctypes.c_ulong), ('last', ctypes.c_ulong)] + \
-                   [(n, ctypes.c_ulonglong) for n in ('ges', 'frei', 'a', 'b', 'c', 'd', 'e')]
-    s = Speicher(laenge=ctypes.sizeof(Speicher))
-    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s))
-    return max(1, min((os.cpu_count() or 2) - 1, int((s.frei - 1.6e9) // 300e6)))
+    return max(1, min((os.cpu_count() or 2) - 1, int((system.freier_speicher() - 1.6e9) // 300e6)))
 
 
 def umwandeln(a, z):
@@ -469,14 +459,20 @@ def umwandeln(a, z):
 
         z.schritt()
         prog = os.path.join(HIER, 'programm')
-        dll = os.path.join(arbeit, 'spielcode.dll')
-        spielcode.uebersetzen(os.path.join(HIER, 'zig', 'zig.exe'), arbeit, dateien,
-                              os.path.join(prog, 'tm_recomp.lib'), dll, kerne, z.zeige)
+        dll = os.path.join(arbeit, system.SPIELCODE)
+        spielcode.uebersetzen(os.path.join(HIER, 'zig', system.ZIG), arbeit, dateien,
+                              os.path.join(prog, 'tm_recomp.lib') if system.WINDOWS else None, dll, kerne, z.zeige)
         z.fertig()
 
         z.schritt()
-        for p in (dll, *(os.path.join(prog, f) for f in ('tm_recomp.exe', 'SDL2.dll', 'OpenAL32.dll'))):
-            shutil.copy2(p, ziel)
+        for p in (dll, *(os.path.join(prog, f) for f in (system.PROGRAMM, *BEILAGEN))):
+            if os.path.isdir(p):
+                shutil.rmtree(os.path.join(ziel, os.path.basename(p)), ignore_errors=True)
+                shutil.copytree(p, os.path.join(ziel, os.path.basename(p)))
+            else:                       # erst daneben, dann tauschen: das alte Programm darf noch laufen
+                neu = os.path.join(ziel, os.path.basename(p) + '.neu')
+                shutil.copy2(p, neu)
+                os.replace(neu, neu[:-4])
         shutil.copytree(os.path.join(WURZEL, 'Lizenzen'), os.path.join(ziel, 'Lizenzen'), dirs_exist_ok=True)
         z.fertig()
     finally:
@@ -489,7 +485,7 @@ def umwandeln(a, z):
     if not a.maschine:
         print(T('\nFertig nach %.1f Minuten. Zum Spielen starten:\n  %s',
                 '\nDone after %.1f minutes. To play, start:\n  %s') % (
-            (time.time() - z.start) / 60, os.path.join(ziel, 'tm_recomp.exe')))
+            (time.time() - z.start) / 60, os.path.join(ziel, system.PROGRAMM)))
 
 
 def main():
@@ -500,7 +496,7 @@ def main():
     ap.add_argument('--pruefen', action='store_true', help=T('nur nachsehen, ob die Quelle vollstaendig ist', 'only check whether the source is complete'))
     ap.add_argument('--kerne', type=int, help=T('gleichzeitige Aufgaben (Vorgabe: nach Prozessor und Speicher)', 'parallel tasks (default: by processor and memory)'))
     ap.add_argument('--arbeit-behalten', action='store_true', help=T('Zwischendateien nicht loeschen', 'keep intermediate files'))
-    ap.add_argument('--sprache', choices=sprache.SPRACHEN, help=T('Vorgabe: wie Windows', 'default: same as Windows'))
+    ap.add_argument('--sprache', choices=sprache.SPRACHEN, help=T('Vorgabe: wie das System', 'default: same as the system'))
     ap.add_argument('--maschine', action='store_true', help=argparse.SUPPRESS)
     ap.add_argument('--aufraeumen', action='store_true', help=argparse.SUPPRESS)
     a = ap.parse_args()
@@ -508,6 +504,8 @@ def main():
         sprache.waehle(a.sprache)
     if a.maschine:
         sys.stdout.reconfigure(encoding='utf-8', newline='\n')
+    if not system.WINDOWS:
+        os.nice(10)
     if a.aufraeumen:
         aufraeumen(os.path.abspath(a.ziel))
         return 0
