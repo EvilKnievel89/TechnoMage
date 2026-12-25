@@ -54,6 +54,7 @@ bool g_desktop = true, g_menue = true, g_los;
 // Ergebnis der Pruefung
 bool g_prueft, g_gut;
 std::wstring g_art, g_mangel;                   // Mangel: Erklaerung, warum es so nicht geht
+std::wstring g_zusatz;                          // was aus weiteren Images dazukommt
 int g_fehlt;
 unsigned long long g_platz = 1800000000ull;
 
@@ -168,6 +169,7 @@ void pruefen() {
     g_gut = false;
     g_mangel.clear();
     g_art.clear();
+    g_zusatz.clear();
     g_fehlt = 0;
     g_anteil = 0;
     g_prueft = !g_quelle.empty();
@@ -346,6 +348,7 @@ void zeile(const std::wstring& z) {
         return s;
     };
     if (f[0] == L"Q") g_art = f[1];
+    else if (f[0] == L"Z") g_zusatz = f[1];
     else if (f[0] == L"M") {
         g_fehlt = _wtoi(f[1].c_str());
         bool klang = f[1] == f[2], eine = g_fehlt == 1;
@@ -482,9 +485,11 @@ void seite_wahl() {
     if (!g_startfehler.empty()) z_absatz(g_startfehler, PX + 50, y, 670, 130, 24, C_GOLD);
     else if (g_quelle.empty())
         z_absatz(T(L"Gebraucht wird die Vollversion 1.04 von der Heft-CD der SCREENFUN 03/2004. "
-                   L"Du kannst die Datei oder den Ordner auch auf dieses Fenster ziehen.",
+                   L"Bei mehreren CD-Images w\u00e4hle ihren Ordner: Die anderen ersetzen besch\u00e4digte Dateien und liefern Englisch dazu. "
+                   L"Du kannst alles auch auf dieses Fenster ziehen.",
                    L"You need the German full version 1.04 from the cover CD of SCREENFUN 03/2004. "
-                   L"You can also drag the file or folder onto this window."), PX + 50, y, 670, 100, 24, C_DIM);
+                   L"If you have several CD images, choose their folder: the others replace damaged files and add English. "
+                   L"You can also drag everything onto this window."), PX + 50, y, 670, 146, 24, C_DIM);
     else if (g_prueft) {
         z_zahnrad(PX + 70, y + 20, 40, g_jetzt, 1);
         z_absatz(g_bereit ? T(L"Die Quelle wird gepr\u00fcft \u2026", L"Checking the source \u2026") : T(L"Einen Moment, der Installer bereitet sich vor \u2026", L"One moment, the installer is getting ready \u2026"), PX + 104, y + 6, 600, 40, 24, C_TEXT);
@@ -495,8 +500,9 @@ void seite_wahl() {
         z_linie(PX + 54, y + 20, PX + 62, y + 29, 4, C_GOLD);
         z_linie(PX + 62, y + 29, PX + 78, y + 9, 4, C_GOLD);
         z_absatz(T(L"TechnoMage 1.04 gefunden (", L"TechnoMage 1.04 found (") + g_art + L")." +
-                 (g_zweite.empty() ? L"" : T(L" Zusammen mit der zweiten Quelle vollst\u00e4ndig:", L" Complete together with the second source:")), PX + 96, y + 4, 624, 64, 24, C_TEXT);
-        if (!g_zweite.empty()) z_pfad(g_zweite, PX + 96, y + 66, 624, 34, 22, C_DIM);
+                 (g_zweite.empty() ? L"" : T(L" Zusammen mit der zweiten Quelle vollst\u00e4ndig.", L" Complete together with the second source.")), PX + 96, y + 4, 624, 64, 24, C_TEXT);
+        if (!g_zusatz.empty()) z_absatz(g_zusatz, PX + 96, y + (g_zweite.empty() ? 38.0f : 68.0f), 624, 90, 24, C_DIM);
+        else if (!g_zweite.empty()) z_pfad(g_zweite, PX + 96, y + 66, 624, 34, 22, C_DIM);
     } else {
         z_absatz(g_mangel, PX + 50, y, 670, g_fehlt ? 98.0f : 156.0f, 24, C_GOLD);
         if (g_fehlt) {

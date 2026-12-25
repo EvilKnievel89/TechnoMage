@@ -29,8 +29,10 @@ deutschem Windows Englisch.
 
 - **TechnoMage 1.04**, die deutsche Vollversion von der SCREENFUN-CD 03/2004: die
   CD, ein Image davon (`.iso`, `.bin`/`.cue`, `.img`, `.mdf`) oder eine
-  Installation. Andere Ausgaben werden erkannt und abgelehnt. Fassungen mit
-  Kopierschutz verarbeitet der Installer nicht.
+  Installation. Andere Ausgaben werden erkannt und reichen allein nicht aus.
+- **Wenn du hast: Images der Verkaufsversionen** (deutsch 1.00, englisch 1.02). Der
+  Installer holt daraus Ersatz für beschädigte Dateien, aus der englischen auch
+  Texte und Sprachausgabe. Ihre kopiergeschützte EXE benutzt er nicht.
 - **Windows 10 oder 11** (64 Bit) und eine Grafikkarte mit OpenGL 3.3. Getestet
   ist bisher nur Windows 11.
 - **Etwa 2 GB freien Platz** am Ziel, während der Installation dazu 0,4 GB auf
@@ -44,6 +46,9 @@ deutschem Windows Englisch.
 2. **Quelle wählen:** „CD-Image …“ oder „Ordner oder CD …“, oder die Datei bzw.
    den Ordner auf das Fenster ziehen. Eine eingelegte oder eingebundene CD findet
    der Installer selbst. Ein Haken zeigt, dass die Ausgabe passt.
+   Hast du mehrere Images, lege sie in einen Ordner und wähle den Ordner: Der
+   Installer findet die SCREENFUN-CD anhand der Prüfsumme und nimmt aus den anderen,
+   was fehlt oder beschädigt ist, dazu Englisch.
 3. **Ziel wählen** und „Installieren“ drücken.
 4. **Warten.** Der Code des Spiels wird auf deinem Rechner übersetzt. Auf dem
    Entwicklungsrechner dauert das 2 Minuten, ältere Rechner brauchen länger.
@@ -69,6 +74,11 @@ Dort stehen auch Fenster oder Vollbild, Auflösung, VSync, Bildrate und
 Helligkeit:
 
 ![Einstellungen: Seite „Anzeige“](doku/bilder/einstellungen-anzeige.jpg)
+
+## Englisch spielen
+
+War beim Installieren die englische Verkaufsversion dabei, stellst du unter
+„Einstellungen“ → „Spiel“ die Sprache um. Das wirkt nach einem Neustart des Spiels.
 
 ## Steuerung
 
@@ -136,7 +146,7 @@ Spieldateien erzeugen → `TechnoMage.exe` entpacken und nach C übersetzen →
 | `src/getrennt` | Schnittstelle zwischen Hauptprogramm und Spielcode |
 | `src/setup` | das Installationsprogramm (Fenster und Entpacker) |
 | `konverter` | der Konverter (Python), den der Installer unsichtbar startet |
-| `konverter/katalog` | Adressen der Funktionen in der `TechnoMage.exe`, Namen und Prüfsummen der Spieldateien |
+| `konverter/katalog` | Adressen der Funktionen in der `TechnoMage.exe`, Namen und Prüfsummen der Spieldateien und der englischen Dateien |
 | `konverter/bilder` | Hintergrundbild (mit KI erzeugt) und Menüschrift |
 | `pcrecomp` | benötigte Teile von pcrecomp |
 | `Lizenzen` | Lizenzen fremder Bestandteile |
@@ -169,7 +179,8 @@ Windows; `--sprache de` oder `--sprache en` wählt sie fest.
 python konverter/konverter.py QUELLE --zweite QUELLE --ziel ORDNER
 ```
 
-`--zweite` ist nur bei beschädigten Quellen nötig, `--pruefen` prüft nur.
+`QUELLE` darf auch ein Ordner mit mehreren Images sein. `--zweite` ist nur bei
+beschädigten Quellen nötig, `--pruefen` prüft nur.
 `--sprache de|en` gilt auch hier.
 
 ---

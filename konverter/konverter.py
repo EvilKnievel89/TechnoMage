@@ -4,13 +4,15 @@ Aufruf: konverter.py QUELLE [--zweite QUELLE] [--ziel ORDNER] [--pruefen] [--ker
                      [--sprache de|en]
 
 QUELLE ist der Ordner einer Installation, ein CD-Laufwerk oder ein CD-Image
-(ISO, BIN, CUE, IMG, MDF). Fehlt dort etwas oder ist es beschaedigt, kommt es
-aus der zweiten Quelle. Quellen werden nur gelesen; nichts wird ins Internet
+(ISO, BIN, CUE, IMG, MDF), oder ein Ordner mit mehreren Images. Fehlt dort etwas
+oder ist es beschaedigt, kommt es aus den anderen Images oder der zweiten Quelle,
+ebenso weitere Sprachen (katalog/sprachen.json). Quellen werden nur gelesen; nichts wird ins Internet
 geschickt.
 
 Das Installationsprogramm (src/setup) ruft mit --maschine auf. Dann kommt je
 Zeile eine Meldung, Felder durch Tabulator getrennt, Zeilenumbruch als \\n:
   Q  Beschreibung der Quelle
+  Z  was aus anderen Images dazukommt (Satz fuer den Spieler)
   M  Zahl fehlender oder beschaedigter Dateien, Zahl davon im Ordner Sfx, Namen
   G  Platzbedarf in Byte im Zielordner
   S  Nummer des Schritts
@@ -79,8 +81,8 @@ class Anzeige:
         self.nr, self.start = 0, time.time()
 
     def melde(self, art, *felder):
-        if art in 'QM':
-            print(' '.join(str(f) for f in felder[:1 if art == 'Q' else None]))
+        if art in 'QZM':
+            print(' '.join(str(f) for f in felder))
 
     def schritt(self):
         self.nr += 1
@@ -131,59 +133,91 @@ class Bestand:
     """Woher jede Datei kommt. Quellen in der Reihenfolge, in der sie genannt wurden."""
 
     def __init__(self, pfade):
-        self.quellen = [q.Quelle(p) for p in pfade]
+        self.quellen = [k for p in pfade for k in q.oeffnen(p)]
         self.soll = q.katalog()
         self.gut = {}                   # Name -> Quelle, deren Inhalt geprueft ist
-        erste = self.quellen[0]
-        if EXE.lower() not in erste.namen:
+        if not any(EXE.lower() in k.namen for k in self.quellen):
             raise Abbruch(T('Auf dieser CD ist TechnoMage nicht zu finden.', 'TechnoMage was not found on this CD.'))
+        # Weitere Sprachen, von denen alle Dateien da zu sein scheinen
+        self.sprachen = {s: d for s, d in q.sprachen().items()
+                         if all(any(True for _ in self.orte(n, v[0])) for n, v in d.items())}
+
+    def orte(self, name, groesse):
+        """(Quelle, Name dort) fuer alle Stellen, an denen die Datei liegen kann."""
+        klein = name.lower()
+        for k in ([self.gut[name]] if name in self.gut else self.quellen):
+            if klein in k.namen and (k.namen[klein] == groesse or k.art == 'ordner'):
+                yield k, klein
+            # Auf einer CD liegt die Sprachausgabe ihrer eigenen Sprache direkt in Spc
+            teile = klein.split('/')
+            if teile[0] == 'spc' and len(teile) == 3 and k.namen.get('spc/' + teile[2]) == groesse:
+                yield k, 'spc/' + teile[2]
 
     def lies(self, name):
         """Inhalt aus der ersten Quelle, die ihn unbeschaedigt hat; sonst None."""
-        klein, (groesse, summe) = name.lower(), self.soll[name]
+        groesse, summe = self.alle()[name]
         ersatz = None
-        for k in ([self.gut[name]] if name in self.gut else self.quellen):
-            if klein not in k.namen:
-                continue
-            if k.namen[klein] != groesse and k.art != 'ordner':
-                continue
+        for k, dort in self.orte(name, groesse):
             try:
-                d = k.fs.lies(klein)
+                d = k.fs.lies(dort)
             except q.Defekt:
                 continue
             if q.summe(d) == summe:
                 self.gut[name] = k
                 return d
-            if k.art == 'ordner' and name != EXE and ersatz is None:
+            if k.art == 'ordner' and name != EXE and dort == name.lower() and ersatz is None:
                 ersatz = d              # in der Installation geaendert: so uebernehmen
         return ersatz
 
+    def alle(self):
+        """Katalog des Spiels und der gefundenen Sprachen."""
+        return {**self.soll, **{n: v for d in self.sprachen.values() for n, v in d.items()}}
+
     def programm(self):
-        """Falsche Ausgabe gleich melden, vor allem anderen."""
+        """Falsche Ausgabe gleich melden, vor allem anderen. Danach steht die Quelle mit der
+        passenden TechnoMage.exe vorn; an der Groesse scheiden die anderen aus, ohne dass die EXE gelesen wird."""
         if self.lies(EXE) is None:
             raise Abbruch(T(
                 'Diese Ausgabe von TechnoMage wird nicht unterst\u00fctzt.\n'
                 'Gebraucht wird Version 1.04 der Vollversion von der SCREENFUN-CD 03/2004. '
-                'Verkaufsversionen mit Kopierschutz verarbeitet der Installer nicht.',
+                'Verkaufsversionen liefern nur Ersatz f\u00fcr besch\u00e4digte Dateien und weitere Sprachen.',
                 'This edition of TechnoMage is not supported.\n'
                 'You need version 1.04, the German full version from the SCREENFUN CD 03/2004. '
-                'The installer does not process retail versions with copy protection.'))
+                'Retail versions only provide replacements for damaged files and further languages.'))
+        if EXE in self.gut:
+            erste = self.gut[EXE]
+            self.quellen = [erste] + [k for k in self.quellen if k is not erste]
 
     def fehlend(self, melde=lambda v: None, lesen=True):
-        """Dateien, die in keiner Quelle brauchbar sind."""
-        fehlt, fertig, gesamt = [], 0, sum(g for g, _ in self.soll.values())
+        """Dateien, die in keiner Quelle brauchbar sind. Sprachen mit Luecken fallen weg."""
+        alle = self.alle()
+        fehlt, fertig, gesamt = [], 0, sum(g for g, _ in alle.values())
 
         def eine(name):
             if not lesen:
-                return any(name.lower() in k.namen for k in self.quellen)
+                return any(True for _ in self.orte(name, alle[name][0]))
             return self.lies(name) is not None
         with cf.ThreadPoolExecutor(4) as pool:
-            for name, da in zip(self.soll, pool.map(eine, self.soll)):
+            for name, da in zip(alle, pool.map(eine, alle)):
                 if not da and name.lower() not in VERZICHTBAR:
                     fehlt.append(name)
-                fertig += self.soll[name][0]
+                fertig += alle[name][0]
                 melde(fertig / gesamt)
-        return fehlt
+        self.sprachen = {s: d for s, d in self.sprachen.items() if not set(d) & set(fehlt)}
+        return [n for n in fehlt if n in self.soll]
+
+    def zusatz(self, ersatz):
+        """Satz fuer den Spieler: was ausser der ersten Quelle beitraegt."""
+        aus = []
+        n = sum(k is not self.quellen[0] for name, k in self.gut.items() if name in self.soll) if ersatz else 0
+        if n:
+            aus.append(T('Eine besch\u00e4digte Datei wird aus einem anderen Image ersetzt.',
+                         'One damaged file is replaced from another image.') if n == 1 else
+                       T('%d besch\u00e4digte Dateien werden aus den anderen Images ersetzt.',
+                         '%d damaged files are replaced from the other images.') % n)
+        if 'Eng' in self.sprachen:
+            aus.append(T('Englische Texte und Sprachausgabe kommen dazu.', 'English text and speech are added.'))
+        return ' '.join(aus)
 
     def weitere(self):
         """Dateien einer Installation, die nicht von der CD stammen (z. B. eine andere Sprache).
@@ -191,7 +225,7 @@ class Bestand:
         k = self.quellen[0]
         if k.art != 'ordner':
             return
-        bekannt = {n.lower() for n in self.soll}
+        bekannt = {n.lower() for n in self.alle()}
         for n in k.namen:
             if n not in bekannt and (n == EINSTELLUNG.lower() or n.split('/')[0] in [o.lower() for o in ORDNER]):
                 yield os.path.relpath(k.fs.d[n][0], k.fs.wurzel).replace('\\', '/'), k, n
@@ -228,7 +262,10 @@ def pruefen(a, z):
     fehlt = b.fehlend((lambda v: z.melde('P', '%.3f' % v)) if a.maschine else (lambda v: None), lesen)
     if fehlt:
         z.melde(*maengel(fehlt))
-    z.melde('G', sum(g for g, _ in b.soll.values()) + ARBEITSPLATZ)
+    zusatz = b.zusatz(len(a.quellen) == 1)
+    if zusatz and not fehlt:
+        z.melde('Z', zusatz)
+    z.melde('G', sum(g for g, _ in b.alle().values()) + ARBEITSPLATZ)
     z.melde('F')
 
 
@@ -281,9 +318,9 @@ def aufraeumen(ziel):
 
 def kopieren(b, ziel, z):
     weitere = list(b.weitere())
-    gesamt = sum(g for g, _ in b.soll.values()) + sum(k.namen[n] for _, k, n in weitere)
+    gesamt = sum(g for g, _ in b.alle().values()) + sum(k.namen[n] for _, k, n in weitere)
     frei = shutil.disk_usage(ziel).free
-    noetig = ARBEITSPLATZ + max(0, gesamt - sum(os.path.getsize(os.path.join(ziel, n)) for n in b.soll
+    noetig = ARBEITSPLATZ + max(0, gesamt - sum(os.path.getsize(os.path.join(ziel, n)) for n in b.alle()
                                                 if os.path.exists(os.path.join(ziel, n))))
     if frei < noetig:
         raise Abbruch(T('Zu wenig Platz: %.1f GB frei, etwa %.1f GB n\u00f6tig.',
@@ -325,6 +362,13 @@ def kopieren(b, ziel, z):
     if fehlt:
         z.melde(*maengel(fehlt))
         raise Abbruch(mangel(fehlt))
+    for d in b.sprachen.values():       # nur vollstaendig, sonst fehlten im Spiel einzelne Texte
+        inhalt = {n: b.lies(n) for n in d}
+        if all(v is not None for v in inhalt.values()):
+            for n, v in inhalt.items():
+                ablegen(n, v)
+        fertig += sum(g for g, _ in d.values())
+        z.zeige(fertig / gesamt)
     for name, k, n in weitere:
         ablegen(name, k.fs.lies(n))
         fertig += k.namen[n]

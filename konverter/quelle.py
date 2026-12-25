@@ -3,6 +3,9 @@
 Alle Quellen sehen gleich aus: dateien() nennt Pfad (klein geschrieben, mit /)
 und Groesse, lies(pfad) liefert den Inhalt. katalog/dateien.json nennt zu jeder
 Datei der Heft-CD Groesse und SHA-256; damit faellt jede Beschaedigung auf.
+katalog/sprachen.json nennt ebenso die Texte und die Sprachausgabe anderer
+Sprachen. Verkaufsversionen dienen nur als Ersatz und fuer Sprachen; ihre
+geschuetzte TechnoMage.exe wird nie gelesen.
 
 Der Leser fuer die InstallShield-Archive folgt TechnoMageRecomp,
 recomp/crates/rc-media/src/iscab.rs (MIT, Copyright (c) 2026 GameRecomp, siehe
@@ -158,7 +161,7 @@ class Image:
 # ------------------------------------------------------------ InstallShield
 
 class Archiv:
-    """InstallShield 6 und 7: data1.hdr mit data1.cab, data2.cab, ..."""
+    """InstallShield 5 (Verkaufsversionen), 6 und 7 (Heft-CD): data1.hdr mit data1.cab, data2.cab, ..."""
     EINTRAG = 0x57
 
     def __init__(self, fs):
@@ -167,7 +170,8 @@ class Archiv:
         if len(h) < 0x200 or h[:4] != b'ISc(':
             raise Abbruch(T('Das Installationsarchiv der CD (data1.hdr) ist nicht lesbar.', "The CD's installation archive (data1.hdr) is not readable."))
         v = le32(h, 4)
-        if (v >> 24 == 1 and v >> 12 & 15 or 0) not in (6, 7):
+        self.fassung = v >> 12 & 15 if v >> 24 == 1 else 0
+        if self.fassung not in (5, 6, 7):
             raise Abbruch(T('Diese CD kennt der Installer nicht.\n'
                             'Er braucht die Heft-CD der SCREENFUN 03/2004 (TechnoMage 1.04).',
                             'The installer does not know this CD.\n'
@@ -186,6 +190,15 @@ class Archiv:
         def text(o):
             return h[t + o:h.index(b'\0', t + o)].decode('cp1252', 'replace')
         ordner = [text(le32(h, t + 4 * i)).replace('\\', '/').strip('/') for i in range(le32(h, b + 0x1c))]
+        if self.fassung == 5:
+            for i in range(le32(h, b + 0x28)):
+                e = t + le32(h, t + 4 * (len(ordner) + i))
+                name = le32(h, e)
+                if le16(h, e + 8) & 8 or not name or not le32(h, e + 0x26):
+                    continue
+                o = ordner[le16(h, e + 4)]
+                self.d.setdefault(((o + '/' if o else '') + text(name)).lower(), (i, e))
+            return
         for i in range(le32(h, b + 0x28)):
             e = tab + i * self.EINTRAG
             name = le32(h, e + 0x3a)
@@ -201,6 +214,8 @@ class Archiv:
             self.d.setdefault(((o + '/' if o else '') + text(name)).lower(), (nr, q))
 
     def dateien(self):
+        if self.fassung == 5:
+            return {n: le32(self.h, q + 0xa) for n, (_, q) in self.d.items()}
         return {n: le64(self.h, q + 2) for n, (_, q) in self.d.items()}
 
     def _band(self, nr):
@@ -212,13 +227,19 @@ class Archiv:
                 b = self.fs.lies(name)
                 if b[:4] != b'ISc(':
                     raise Defekt(name + T(' ist besch\u00e4digt', ' is damaged'))
-                self.baende[nr] = (b, (le32(b, 0x1c), le32(b, 0x20), le64(b, 0x24), le64(b, 0x34),
-                                       le64(b, 0x3c), le64(b, 0x4c)))
+                lage = [le32(b, o) for o in (0x24, 0x2c, 0x30, 0x38)] if self.fassung == 5 else \
+                    [le64(b, o) for o in (0x24, 0x34, 0x3c, 0x4c)]
+                self.baende[nr] = (b, (le32(b, 0x1c), le32(b, 0x20), *lage))
             return self.baende[nr]
 
     def lies(self, name):
         h, (nr, q) = self.h, self.d[name]
-        art, gross, klein, ab, band = le16(h, q), le64(h, q + 2), le64(h, q + 10), le64(h, q + 0x12), le16(h, q + 0x55)
+        if self.fassung == 5:                   # ohne MD5: dort zaehlt allein die Pruefsumme im Katalog
+            art, gross, klein, ab, band, md5 = (le16(h, q + 8), le32(h, q + 0xa), le32(h, q + 0xe),
+                                                le32(h, q + 0x26), 1, None)
+        else:
+            art, gross, klein, ab, band, md5 = (le16(h, q), le64(h, q + 2), le64(h, q + 10), le64(h, q + 0x12),
+                                                le16(h, q + 0x55), h[q + 0x1a:q + 0x2a])
         soll = klein if art & 4 else gross
         roh, erster = bytearray(), True
         while len(roh) < soll:                  # eine Datei kann ueber mehrere Baende gehen
@@ -248,7 +269,7 @@ class Archiv:
             except (zlib.error, struct.error):
                 raise Defekt(T('Archivdaten besch\u00e4digt', 'Archive data damaged'))
             roh = b''.join(aus)
-        if len(roh) != gross or hashlib.md5(roh).digest() != h[q + 0x1a:q + 0x2a]:
+        if len(roh) != gross or md5 and hashlib.md5(roh).digest() != md5:
             raise Defekt(T('falsche Pr\u00fcfsumme im Archiv', 'wrong checksum in the archive'))
         return bytes(roh)
 
@@ -273,8 +294,8 @@ class HeftCD:
 class Quelle:
     """Eine vom Spieler genannte Quelle; art ist 'ordner', 'cd' oder 'image'."""
 
-    def __init__(self, pfad):
-        self.pfad = pfad
+    def __init__(self, pfad, name=None):
+        self.pfad, self.name = pfad, name
         try:
             if os.path.isfile(pfad):
                 self.art, self.fs = 'image', self._cd(Image(pfad))
@@ -294,9 +315,9 @@ class Quelle:
             self.art, self.fs = 'cd', self._cd(Ordner(pfad))
         else:
             # Ordner mit einem Image darin; BIN und CUE gehoeren zusammen
-            images = [f for n, f in sorted(namen.items()) if n.endswith(IMAGES[:-1])]
+            images = images_in(pfad)
             if len(images) != 1:
-                raise Abbruch(T('Hier liegt weder TechnoMage noch ein einzelnes CD-Image:\n%s', 'There is neither TechnoMage nor a single CD image here:\n%s') % pfad)
+                raise Abbruch(T('Hier liegt weder TechnoMage noch ein CD-Image:\n%s', 'There is neither TechnoMage nor a CD image here:\n%s') % pfad)
             self.pfad = os.path.join(pfad, images[0])
             self.art, self.fs = 'image', self._cd(Image(self.pfad))
 
@@ -310,7 +331,39 @@ class Quelle:
         raise Abbruch(T('Auf dieser CD ist TechnoMage nicht zu finden.', 'TechnoMage was not found on this CD.'))
 
     def text(self):
-        return {'ordner': T('Installierter Spielordner', 'installed game folder'), 'cd': 'CD', 'image': T('CD-Image', 'CD image')}[self.art]
+        return self.name or {'ordner': T('Installierter Spielordner', 'installed game folder'), 'cd': 'CD', 'image': T('CD-Image', 'CD image')}[self.art]
+
+
+def images_in(pfad):
+    """CD-Images in einem Ordner. BIN und CUE gehoeren zusammen, deshalb ohne CUE."""
+    return sorted((f for f in os.listdir(pfad) if f.lower().endswith(IMAGES[:-1])), key=str.lower)
+
+
+def oeffnen(pfad):
+    """Eine Angabe des Spielers -> Quellen. Aus einem Ordner mit mehreren Images kommen alle, die TechnoMage enthalten."""
+    try:
+        if os.path.isdir(pfad) and not {'technomage.exe', 'data1.hdr'} & {f.lower() for f in os.listdir(pfad)}:
+            namen = images_in(pfad)
+            if len(namen) > 1:
+                aus = []
+                for f in namen:
+                    try:
+                        aus.append(Quelle(os.path.join(pfad, f), f))
+                    except Abbruch:
+                        pass                    # etwas anderes oder nicht lesbar
+                if not aus:
+                    raise Abbruch(T('Keines der CD-Images in diesem Ordner enth\u00e4lt TechnoMage:\n%s',
+                                    'None of the CD images in this folder contains TechnoMage:\n%s') % pfad)
+                return aus
+    except OSError as e:
+        raise Abbruch(T('Die Quelle ist nicht lesbar:\n%s\n%s', 'The source is not readable:\n%s\n%s') % (pfad, e.strerror or e))
+    return [Quelle(pfad)]
+
+
+def sprachen():
+    """Sprache -> {Pfad im Spielordner: (Groesse, SHA-256)}"""
+    with open(os.path.join(HIER, 'katalog', 'sprachen.json'), encoding='utf-8') as f:
+        return {s: {n: tuple(v) for n, v in d.items()} for s, d in json.load(f).items()}
 
 
 def katalog():
