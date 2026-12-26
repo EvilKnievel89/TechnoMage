@@ -52,6 +52,10 @@ int tm_plat_mobile(void);
 /* Handy: Bildschirmhelligkeit fuer dieses Programm, 1..10 = 10..100 %, 0 = die des Handys. */
 void tm_plat_brightness(int tenths);
 
+/* Handy: der Bildschirm soll mindestens fps Bilder zeigen (0 = so viele wie moeglich).
+ * Er laeuft sonst im Spiel oft nur mit 60 Hz. PC: nichts. */
+void tm_plat_want_rate(int fps);
+
 /* Akku und Temperaturen des Geraets (nur Android, sonst 0). Temperaturen in
  * Grad Celsius, TM_NO_TEMP = nicht lesbar; cpu und gpu: heissester Fuehler. */
 #define TM_NO_TEMP (-1000)

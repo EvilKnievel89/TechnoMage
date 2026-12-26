@@ -116,6 +116,7 @@ void tm_plat_game_file(const char* game_dir, const char* name, char* out, size_t
 
 int tm_plat_mobile(void) { return 0; }
 void tm_plat_brightness(int tenths) { (void)tenths; }
+void tm_plat_want_rate(int fps) { (void)fps; }
 int tm_plat_device(tm_device* d) { (void)d; return 0; }
 
 const char* tm_plat_language(void) {

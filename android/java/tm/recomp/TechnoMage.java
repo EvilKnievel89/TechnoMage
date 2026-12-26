@@ -3,7 +3,10 @@ package tm.recomp;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.BatteryManager;
+import android.view.Display;
 import android.view.WindowManager;
+
+import java.util.Arrays;
 
 import org.libsdl.app.SDLActivity;
 
@@ -32,6 +35,39 @@ public class TechnoMage extends SDLActivity {
             p.screenBrightness = zehntel > 0 ? zehntel / 10f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
             getWindow().setAttributes(p);
         });
+    }
+
+    /** Fuer lin/android_lin.c: alle Bildraten des Bildschirms in seiner jetzigen Aufloesung, gerundet auf ganze Hz. */
+    public int[] raten() {
+        Display d = getWindowManager().getDefaultDisplay();
+        Display.Mode jetzt = d.getMode();
+        return Arrays.stream(d.getSupportedModes()).filter(m -> gleichGross(m, jetzt))
+            .mapToInt(m -> Math.round(m.getRefreshRate())).distinct().toArray();
+    }
+
+    /**
+     * Fuer lin/android_lin.c: Bildrate des Bildschirms fuer das Spiel anfordern, die niedrigste ab hz,
+     * sonst die hoechste (auch bei 0 = ohne Grenze). Ohne das bleiben viele Handys im Spiel bei 60.
+     */
+    public void bildrate(int hz) {
+        runOnUiThread(() -> {
+            Display d = getWindowManager().getDefaultDisplay();
+            Display.Mode jetzt = d.getMode(), wahl = null;
+            for (Display.Mode m : d.getSupportedModes()) {
+                if (!gleichGross(m, jetzt)) continue;
+                int r = Math.round(m.getRefreshRate()), w = wahl == null ? 0 : Math.round(wahl.getRefreshRate());
+                boolean reicht = hz > 0 && r >= hz, bisher = hz > 0 && w >= hz;
+                if (wahl == null || (reicht && bisher ? r < w : reicht || (!bisher && r > w))) wahl = m;
+            }
+            if (wahl == null) return;
+            WindowManager.LayoutParams p = getWindow().getAttributes();
+            p.preferredDisplayModeId = wahl.getModeId();
+            getWindow().setAttributes(p);
+        });
+    }
+
+    private static boolean gleichGross(Display.Mode a, Display.Mode b) {
+        return a.getPhysicalWidth() == b.getPhysicalWidth() && a.getPhysicalHeight() == b.getPhysicalHeight();
     }
 
     /** Optionen wie beim Programm fuer Linux: am start -n tm.recomp/.TechnoMage --es optionen "--laden 4 --messen" */

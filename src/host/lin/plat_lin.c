@@ -43,6 +43,10 @@ int tm_plat_desktop(unsigned* w, unsigned* h, unsigned* hz) {
 }
 
 int tm_plat_rates(int* hz, int max) {
+#ifdef __ANDROID__
+    int k = tm_android_rates(hz, max);
+    if (k > 0) return k;
+#endif
     SDL_DisplayMode cur, m;
     int n = 0, d = tm_sdl_window() ? SDL_GetWindowDisplayIndex(tm_sdl_window()) : 0;
     if (d < 0 || SDL_GetDesktopDisplayMode(d, &cur) != 0) return 0;
@@ -148,6 +152,14 @@ void tm_plat_brightness(int tenths) {
     tm_android_brightness(tenths);
 #else
     fprintf(stderr, "[anzeige] Bildschirmhelligkeit %d (nur Handy)\n", tenths);
+#endif
+}
+
+void tm_plat_want_rate(int fps) {
+#ifdef __ANDROID__
+    tm_android_want_rate(fps);
+#else
+    (void)fps;
 #endif
 }
 

@@ -77,6 +77,7 @@ void tm_grafik_init(void) {
     if (g_run.bright < 0 || g_run.bright > 10) g_run.bright = 0;
     if (g_run.bright) tm_plat_brightness(g_run.bright);
     tm_dx7_config(g_run.fps, g_run.vsync);
+    tm_plat_want_rate(g_run.fps);
     fprintf(stderr, "[grafik] FPS %d, VSync %d\n", g_run.fps, g_run.vsync);
     load_quality();
 }
@@ -123,6 +124,7 @@ void tm_grafik_frame(void) {
     tm_grafik_get(&old);
     const tm_grafik_set n = g_new;
     if (n.fps != old.fps || n.vsync != old.vsync) tm_dx7_config(n.fps, n.vsync);
+    if (n.fps != old.fps) tm_plat_want_rate(n.fps);
     g_run = n;
     if (n.retro != old.retro) load_quality();
     if (n.full != old.full || n.w != old.w || n.h != old.h || n.retro != old.retro)

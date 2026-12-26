@@ -29,6 +29,8 @@ void tm_android_backtrace(FILE* f);
 int  tm_apkfs_init(const char* apk);                 /* apkfs.c: Spieldaten in der APK */
 const char* tm_android_game(void);                   /* Spielordner: in der APK oder im App-Ordner */
 void tm_android_brightness(int tenths);              /* plat.h: tm_plat_brightness */
+int  tm_android_rates(int* hz, int max);             /* plat.h: tm_plat_rates */
+void tm_android_want_rate(int fps);                  /* plat.h: tm_plat_want_rate */
 struct tm_device_s;
 int tm_android_device(struct tm_device_s* d);         /* plat.h: tm_plat_device */
 

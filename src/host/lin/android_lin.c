@@ -130,16 +130,43 @@ int tm_android_device(tm_device* d) {
     return ok;
 }
 
-void tm_android_brightness(int tenths) {
+static void call_int(const char* name, int v) {     /* void name(int) in TechnoMage.java */
     JNIEnv* e = SDL_AndroidGetJNIEnv();
     jobject a = SDL_AndroidGetActivity();
     if (!e || !a) return;
     jclass c = (*e)->GetObjectClass(e, a);
-    jmethodID m = (*e)->GetMethodID(e, c, "helligkeit", "(I)V");
-    if (m) (*e)->CallVoidMethod(e, a, m, (jint)tenths);
+    jmethodID m = (*e)->GetMethodID(e, c, name, "(I)V");
+    if (m) (*e)->CallVoidMethod(e, a, m, (jint)v);
     if ((*e)->ExceptionCheck(e)) (*e)->ExceptionClear(e);
     (*e)->DeleteLocalRef(e, c);
     (*e)->DeleteLocalRef(e, a);
+}
+
+void tm_android_brightness(int tenths) { call_int("helligkeit", tenths); }
+void tm_android_want_rate(int fps) { call_int("bildrate", fps); }
+
+/* SDL kennt auf Android nur die Bildrate, die der Bildschirm gerade hat. */
+int tm_android_rates(int* hz, int max) {
+    JNIEnv* e = SDL_AndroidGetJNIEnv();
+    jobject a = SDL_AndroidGetActivity();
+    int n = 0;
+    if (!e || !a) return 0;
+    jclass c = (*e)->GetObjectClass(e, a);
+    jmethodID m = (*e)->GetMethodID(e, c, "raten", "()[I");
+    jintArray r = m ? (*e)->CallObjectMethod(e, a, m) : NULL;
+    if ((*e)->ExceptionCheck(e)) (*e)->ExceptionClear(e), r = NULL;
+    if (r) {
+        n = (*e)->GetArrayLength(e, r);
+        if (n > max) n = max;
+        jint v[64];
+        if (n > 64) n = 64;
+        (*e)->GetIntArrayRegion(e, r, 0, n, v);
+        for (int i = 0; i < n; i++) hz[i] = v[i];
+        (*e)->DeleteLocalRef(e, r);
+    }
+    (*e)->DeleteLocalRef(e, c);
+    (*e)->DeleteLocalRef(e, a);
+    return n;
 }
 
 #ifdef TM_SPIELCODE_DLL
