@@ -431,7 +431,7 @@ static int rows(row_t* r) {
                 tm_menu_res_text(tm_menu_res_find(g_disp.w, g_disp.h)));
         }
         ROW(V_GFX, T("Grafik", "Graphics"), K_CHOICE, !g_disp.retro, 1, g_disp.retro ? T("Retro", "Retro") : T("Modern", "Modern"));
-        ROW(V_VSYNC, "VSync", K_CHOICE, g_disp.vsync, 1, on[g_disp.vsync]);
+        if (!mobile) ROW(V_VSYNC, "VSync", K_CHOICE, g_disp.vsync, 1, on[g_disp.vsync]);
         ROW(V_FPS, "FPS", K_CHOICE, rate_index(), g_rates - 1, rate_text());
         ROW(V_SHOW_FPS, T("FPS-Anzeige", "FPS display"), K_CHOICE, g_disp.show_fps, 1, on[g_disp.show_fps]);
         if (mobile) ROW(V_SHOW_DEV, T("Akku-Anzeige", "Battery display"), K_CHOICE, g_disp.show_dev, 2, dev[g_disp.show_dev]);

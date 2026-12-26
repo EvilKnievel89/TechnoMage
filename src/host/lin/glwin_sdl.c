@@ -125,7 +125,14 @@ int tm_glwin_create(uint32_t h) {
 
 rgl_getproc_t tm_glwin_getproc(void) { return SDL_GL_GetProcAddress; }
 
-void tm_glwin_vsync(int on) { SDL_GL_SetSwapInterval(on ? 1 : 0); }
+void tm_glwin_vsync(int on) {
+#ifdef __ANDROID__
+    /* Immer an: Ohne VSync ersetzt jedes neue Bild das wartende, und laeuft der Bildschirm mit
+     * derselben Rate wie das Spiel, kommt fast keines an (NOTES "Handy ohne VSync"). */
+    on = 1;
+#endif
+    SDL_GL_SetSwapInterval(on ? 1 : 0);
+}
 
 void tm_glwin_swap(void) {
     if (!g_win) return;
