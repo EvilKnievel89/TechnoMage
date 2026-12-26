@@ -115,6 +115,8 @@ Unter „Einstellungen“ → „Anzeige“ wechselst du die Grafik, auch mitten
 
 Dort stehen auch Fenster oder Vollbild, Auflösung, VSync, Bildrate und Helligkeit.
 „FPS-Anzeige“ blendet oben die Bilder pro Sekunde und die Rechenzeit je Bild ein.
+Hinter dem Hauptmenü fährt die Kamera durch Dreamertown. Mit „Menühintergrund“ stellst
+du auf ein festes Bild um; auf dem Handy ist das Bild die Vorgabe, dort hat es weniger zu rechnen.
 
 ![Einstellungen: Seite „Anzeige“](doku/bilder/einstellungen-anzeige.jpg)
 

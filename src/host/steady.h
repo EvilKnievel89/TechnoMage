@@ -21,6 +21,15 @@ enum { TM_STEADY_FIGURE, TM_STEADY_SHADOW, TM_STEADY_CAPE };
 void tm_steady_char_begin(int kind, uint32_t object);
 void tm_steady_char_end(void);
 
+/* Genaue Kamera (stadt.c, je Bild vor dem Zeichnen; NULL = aus). m: die vier
+ * Kameramatrizen des Spiels (0x14F6D00, je 90 Grad weiter) in Kommazahlen,
+ * 1.0 = 4096; rest: Nachkommateil des Kameraorts 0x14F6C80..88. */
+void tm_steady_camera(const float m[4][9], const float rest[3]);
+/* Lift-Patches: FUN_0053b380 (Matrix a mal b) und die Verschiebung
+ * einer Bodenkachel in FUN_004482e0 (0x448990). */
+void tm_steady_product(uint32_t a, uint32_t b);
+void tm_steady_tile(uint32_t x, uint32_t y, uint32_t z);
+
 /* Lift-Patch um das Zeichnen der Tiefenliste (0x4281E7). */
 void tm_steady_frame(int begin);
 

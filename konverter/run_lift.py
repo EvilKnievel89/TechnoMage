@@ -282,6 +282,12 @@ HOST_PATCHES = [
     (0x0053C0EA, 'RECOMP_FLAGS_OUT(); esp += 4; { RECOMP_REGS_OUT(); return; }',
      'tm_steady_after(); RECOMP_FLAGS_OUT(); esp += 4; { RECOMP_REGS_OUT(); return; }',
      'void tm_steady_after(void);'),
+    # Genaue Kamera (steady.c): Matrixprodukt FUN_0053b380 und Verschiebung
+    # einer Bodenkachel in FUN_004482e0 daneben in Kommazahlen rechnen
+    (0x0053B381, 'eax = MEM32(esp + 0x8);', 'tm_steady_product(MEM32(esp + 0x8), MEM32(esp + 0xC)); eax = MEM32(esp + 0x8);',
+     'void tm_steady_product(uint32_t, uint32_t);'),
+    (0x00448990, 'MEM32(0x14F6DBC) = ecx;', 'MEM32(0x14F6DBC) = ecx; tm_steady_tile(esi, ebx, ecx);',
+     'void tm_steady_tile(uint32_t, uint32_t, uint32_t);'),
     (0x004281E7, 'RECOMP_CALL(sub_00530E60);',
      'tm_steady_frame(1); RECOMP_CALL(sub_00530E60); tm_steady_frame(0);', 'void tm_steady_frame(int);'),
 ] + [
@@ -540,6 +546,28 @@ HOST_PATCHES = [
      'void tm_menu_volumes(uint32_t);'),
     # Neue Menues (ui.c, NOTES "Neue Menues"): Menuesystem, Titelbild und
     # Speichern/Laden in der Hauptschleife FUN_0044fc50.
+    # Kamerafahrt durch Dreamertown hinter dem Hauptmenue (stadt.c): Die Stadt
+    # laeuft als gewoehnlicher Abschnitt, aber ohne Held und Anzeige.
+    (0x004502FC, 'RECOMP_CALL(sub_0040100F);', 'RECOMP_REGS_OUT(); if (!tm_stadt_frame()) { RECOMP_CALL(sub_0040100F); }',
+     'int tm_stadt_frame(void);'),
+    (0x004504E3, 'RECOMP_CALL(sub_004012E4);', 'if (!tm_stadt_on()) { RECOMP_CALL(sub_004012E4); }',
+     'int tm_stadt_on(void);'),   # Rucksack, Waffenfelder
+    (0x00450642, 'RECOMP_CALL(sub_00401172);', 'RECOMP_REGS_OUT(); if (!tm_stadt_camera()) { RECOMP_CALL(sub_00401172); }',
+     'int tm_stadt_camera(void);'),
+    (0x0045064C, 'RECOMP_CALL(sub_00401A50);', 'if (!tm_stadt_on()) { RECOMP_CALL(sub_00401A50); }',
+     'int tm_stadt_on(void);'),   # Automap
+    (0x00450656, 'RECOMP_CALL(sub_0040219E);', 'if (!tm_stadt_on()) { RECOMP_CALL(sub_0040219E); }',
+     'int tm_stadt_on(void);'),   # Ausloeser
+    (0x0045065B, 'RECOMP_CALL(sub_00401FA0);', 'if (!tm_stadt_on()) { RECOMP_CALL(sub_00401FA0); }',
+     'int tm_stadt_on(void);'),   # Gespraeche
+    (0x00450660, 'RECOMP_CALL(sub_0040166D);', 'if (!tm_stadt_on()) { RECOMP_CALL(sub_0040166D); }',
+     'int tm_stadt_on(void);'),   # Zeitgeber
+    (0x0045066A, 'RECOMP_CALL(sub_0040223E);', 'if (!tm_stadt_on()) { RECOMP_CALL(sub_0040223E); }',
+     'int tm_stadt_on(void);'),   # Dialogfenster
+    (0x004506C0, 'RECOMP_CALL(sub_004025EF);', 'if (!tm_stadt_on()) { RECOMP_CALL(sub_004025EF); }',
+     'int tm_stadt_on(void);'),   # Umhang
+    (0x004506EB, 'RECOMP_CALL(sub_004022B6);', 'if (!tm_stadt_on()) { RECOMP_CALL(sub_004022B6); }',
+     'int tm_stadt_on(void);'),   # Statusanzeige
     (0x0045015D, 'RECOMP_CALL(sub_00402153);', 'RECOMP_REGS_OUT(); if (!tm_ui_frame()) { RECOMP_CALL(sub_00402153); }',
      'int tm_ui_frame(void);'),
     (0x004502D7, 'RECOMP_CALL(sub_00401F41);', 'RECOMP_REGS_OUT(); if (!tm_ui_title()) { RECOMP_CALL(sub_00401F41); }',

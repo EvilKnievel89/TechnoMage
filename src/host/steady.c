@@ -63,6 +63,25 @@ static const uint32_t k_place[3] = { 0x014FC660u, 0x014FC658u, 0x014FC65Cu };  /
 #define MAX_POINTS (1u << 18)      /* falls lange nichts gezeichnet wird */
 #define END        0xFFFFFFFFu
 
+/* ---- Genaue Kamera ----
+ * Das Spiel legt den Zoom in die Kameramatrix (int16, 4096 = 1). Bei Zoom 250
+ * bleiben fuer die Drehung nur -250..250, und die Verschiebung jedes Netzes
+ * ist auf ganze Einheiten der Kamera gerundet, jede davon groesser als ein
+ * Bildpunkt (NOTES "Kamerafahrt", Jiggeln). Mit genauer Kamera wird jede
+ * Matrix des Spiels, die aus der Kamera entsteht, daneben in Kommazahlen
+ * gerechnet und beim Projizieren an ihren gerundeten Werten wiedererkannt. */
+typedef struct { int16_t m[9]; int32_t t[3]; float fm[9], ft[3]; } exact_t;
+#define EXACT_MAX  512u
+#define WELD_EXACT 1.0f            /* gemeinsame Ecken liegen hier fast genau gleich */
+#define CAM_MATS   0x014F6D00u
+#define CAM_POS    0x014F6C80u
+#define CAM_DIST   0x00558E34u
+static int g_exact;
+static exact_t g_ex[EXACT_MAX];    /* 0..3 = Kamera selbst */
+static uint32_t g_nex;
+static float g_rest[3];
+static struct { int32_t t[3]; float ft[3]; } g_tile;
+
 int tm_steady_on = 1;
 int tm_steady_arg = -1;
 
@@ -102,7 +121,7 @@ static float g_zmax, g_per, g_near;
 
 /* TM_RUHIGE_ECKEN_LOG=1: Statistik alle 10 s */
 static int g_log = -1;
-static struct { unsigned frames, points, kept, welded, spans, verts, moved, chars, odd, dropped; float off; LONGLONG ticks; } g_stat;
+static struct { unsigned exact, half, plain, frames, points, kept, welded, spans, verts, moved, chars, odd, dropped; float off; LONGLONG ticks; } g_stat;
 
 static int grow(void** p, uint32_t* cap, uint32_t need, size_t size) {
     if (need <= *cap) return 1;
@@ -140,6 +159,95 @@ void tm_steady_init(int on) {
     fprintf(stderr, "[ruhig] Ruhige Eckpunkte %s\n", tm_steady_on ? "an" : "aus");
 }
 
+static void apply(const float m[9], const float v[3], float o[3]) {
+    for (int r = 0; r < 3; r++) o[r] = m[3 * r] * v[0] + m[3 * r + 1] * v[1] + m[3 * r + 2] * v[2];
+}
+
+void tm_steady_camera(const float m[4][9], const float rest[3]) {
+    g_exact = m != NULL && tm_steady_on;
+    g_nex = 0;
+    if (!g_exact) return;
+    const float back[3] = { -rest[0], -rest[1], -rest[2] };
+    for (uint32_t i = 0; i < 4; i++) {
+        exact_t* e = &g_ex[i];
+        for (uint32_t k = 0; k < 9; k++) e->m[k] = (int16_t)G16(CAM_MATS + 32 * i + 2 * k);
+        memcpy(e->fm, m[i], sizeof e->fm);
+        e->t[0] = e->t[1] = 0;
+        e->t[2] = (int32_t)G32(CAM_DIST);
+        apply(m[i], back, e->ft);          /* ungedreht: Punkt minus Kameraort */
+        e->ft[2] += (float)e->t[2];
+    }
+    memcpy(g_rest, rest, sizeof g_rest);
+    memset(&g_tile, 0, sizeof g_tile);
+    g_nex = 4;
+}
+
+static const exact_t* exact_of(const int16_t m[9], const int32_t t[3]) {
+    for (uint32_t i = g_nex; i-- > 0;)
+        if (!memcmp(g_ex[i].t, t, sizeof g_ex[i].t) && !memcmp(g_ex[i].m, m, sizeof g_ex[i].m)) return &g_ex[i];
+    return NULL;
+}
+
+/* Rechnet wie das Spiel (damit die gerundeten Werte stimmen) und genau. */
+void tm_steady_product(uint32_t a, uint32_t b) {
+    if (!g_exact || g_nex >= EXACT_MAX) return;
+    int16_t am[9], bm[9];
+    int32_t at[3], bt[3];
+    for (uint32_t k = 0; k < 9; k++) { am[k] = (int16_t)G16(a + 2 * k); bm[k] = (int16_t)G16(b + 2 * k); }
+    for (uint32_t k = 0; k < 3; k++) { at[k] = (int32_t)G32(a + 0x14 + 4 * k); bt[k] = (int32_t)G32(b + 0x14 + 4 * k); }
+    const exact_t* f = exact_of(am, at);
+    if (!f) return;
+    exact_t* e = &g_ex[g_nex];
+    float v[3] = { (float)bt[0], (float)bt[1], (float)bt[2] };
+    apply(f->fm, v, e->ft);
+    for (int r = 0; r < 3; r++) {
+        e->t[r] = at[r];
+        e->ft[r] += f->ft[r];
+        for (int k = 0; k < 3; k++) e->t[r] += (int32_t)((uint32_t)am[3 * r + k] * (uint32_t)bt[k]) >> 12;
+        for (int c = 0; c < 3; c++) {
+            int sum = 0;
+            float fs = 0;
+            for (int k = 0; k < 3; k++) {
+                sum += (int16_t)(am[3 * r + k] * bm[3 * k + c] >> 12);
+                fs += f->fm[3 * r + k] * (float)bm[3 * k + c] / 4096.0f;
+            }
+            e->m[3 * r + c] = (int16_t)sum;
+            e->fm[3 * r + c] = fs;
+        }
+    }
+    g_nex++;
+}
+
+/* x, y, z = gerundete Verschiebung; die Kachel relativ zur Kamera steht noch
+ * im Eingang der Projektion. */
+void tm_steady_tile(uint32_t x, uint32_t y, uint32_t z) {
+    if (!g_exact) return;
+    uint32_t p = G32(0x014FC688u);
+    float v[3];
+    for (uint32_t k = 0; k < 3; k++) v[k] = (float)(int16_t)G16(p + 2 * k);
+    apply(g_ex[0].fm, v, g_tile.ft);
+    for (int k = 0; k < 3; k++) g_tile.ft[k] += g_ex[0].ft[k];
+    g_tile.t[0] = (int32_t)x; g_tile.t[1] = (int32_t)y; g_tile.t[2] = (int32_t)z;
+}
+
+/* Register der Projektion in Kommazahlen, wenn sie aus der Kamera stammen */
+static int exact_registers(const regs_t* r) {
+    const exact_t* e = exact_of(r->m, r->t);
+    if (e) {
+        memcpy(g_m, e->fm, sizeof g_m);
+        memcpy(g_t, e->ft, sizeof g_t);
+        return 1;
+    }
+    for (int i = 0; i < 4; i++)
+        if (!memcmp(g_ex[i].m, r->m, sizeof r->m)) {
+            memcpy(g_m, g_ex[i].fm, sizeof g_m);
+            if (memcmp(g_tile.t, r->t, sizeof r->t)) return 2;     /* Verschiebung nur gerundet */
+            memcpy(g_t, g_tile.ft, sizeof g_t);
+            return 1;
+        }
+    return 0;
+}
+
 /* ---- Punkte merken ---- */
 
 void tm_steady_before(int n) {
@@ -169,6 +277,10 @@ static int registers(void) {
     for (size_t k = 0; k < sizeof r; k++) g_mesh = (g_mesh ^ ((const uint8_t*)&r)[k]) * 16777619u;
     for (int k = 0; k < 9; k++) g_m[k] = uncut(r.m[k]);
     for (int k = 0; k < 3; k++) g_t[k] = (float)r.t[k];
+    if (g_exact) {
+        int how = exact_registers(&r);
+        *(how == 1 ? &g_stat.exact : how == 2 ? &g_stat.half : &g_stat.plain) += 1;
+    }
     lens_t l = { 2.0f * (float)(int32_t)r.scale, (float)(int32_t)r.cx, (float)(int32_t)r.cy };
     if (g_nlens && !memcmp(&g_lens[g_nlens - 1], &l, sizeof l)) return 1;
     if (!grow((void**)&g_lens, &g_caplens, g_nlens + 1, sizeof *g_lens)) return 0;
@@ -189,6 +301,7 @@ static void note(const int32_t p[3], int x, int y, int far_out) {
      * weiter abweicht, passte nicht in seine 16 Bit. */
     float ax = fabsf((float)x), ay = fabsf((float)y);
     float cut = 1.0f + (float)(abs(p[0]) + abs(p[1]) + abs(p[2])) / 8192.0f;
+    if (g_exact) cut = 3.0f * cut + (float)(abs(p[0]) + abs(p[1]) + abs(p[2])) / 2048.0f;
     float off = 1.0f + cut * (l->scale + (ax > ay ? ax : ay)) / q.at[2];
     if (!far_out && (fabsf(px - (float)x) > off || fabsf(py - (float)y) > off)) { g_stat.dropped++; return; }
     if (g_npt >= MAX_POINTS || !grow((void**)&g_pt, &g_cappt, g_npt + 1, sizeof *g_pt)) return;
@@ -291,18 +404,19 @@ static int fill(const point_t* in, uint32_t n, const lens_t* lenses) {
         g_capp = c1;
     }
     if (!chains_clear(n)) return 0;
+    const float weld = g_exact ? WELD_EXACT : WELD;
     for (uint32_t a = 0; a < n; a++) {
         const point_t* p = &in[a];
         uint32_t i = g_np, first = i;
-        uint32_t x0 = square(p->at[0] - WELD), x1 = square(p->at[0] + WELD);
-        uint32_t y0 = square(p->at[1] - WELD), y1 = square(p->at[1] + WELD);
+        uint32_t x0 = square(p->at[0] - weld), x1 = square(p->at[0] + weld);
+        uint32_t y0 = square(p->at[1] - weld), y1 = square(p->at[1] + weld);
         int same = 0;
         for (uint32_t cy = 0; cy < (y0 == y1 ? 1u : 2u) && !same; cy++)
             for (uint32_t cx = 0; cx < (x0 == x1 ? 1u : 2u) && !same; cx++)
                 for (uint32_t j = g_head[slot((cx ? x1 : x0) | (cy ? y1 : y0) << 16)]; j != END; j = g_next[j]) {
                     const point_t* b = &g_p[j];
                     float dx = p->at[0] - b->at[0], dy = p->at[1] - b->at[1], dz = p->at[2] - b->at[2];
-                    if (dx * dx + dy * dy + dz * dz > WELD * WELD || p->lens != b->lens) continue;
+                    if (dx * dx + dy * dy + dz * dz > weld * weld || p->lens != b->lens) continue;
                     /* Netze projizieren eine Ecke je Flaeche neu: nur einmal behalten */
                     if (p->pixel == b->pixel && dx == 0.0f && dy == 0.0f && dz == 0.0f) { same = 1; break; }
                     if (p->mesh == b->mesh) continue;
@@ -369,6 +483,8 @@ static void stats(void) {
             g_stat.points / n, g_stat.kept / n, g_stat.welded / n, g_stat.dropped / n, g_stat.spans / n,
             g_stat.verts / n, g_stat.moved / n, g_stat.chars / n, g_stat.odd / n, g_stat.off,
             (double)g_stat.ticks * 1000.0 / (double)f.QuadPart / n);
+    if (g_exact) fprintf(stderr, "[ruhig] genaue Kamera, Netze je Bild: %u genau, %u nur Drehung, %u nicht\n",
+                         g_stat.exact / n, g_stat.half / n, g_stat.plain / n);
     memset(&g_stat, 0, sizeof g_stat);
 }
 

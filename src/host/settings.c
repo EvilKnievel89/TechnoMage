@@ -276,7 +276,9 @@ static void write_template(FILE* f) {
           "HUD=Rand\n"
           "; Menues: Neu (Hauptmenue, Pause, Einstellungen, Speichern/Laden im neuen Aussehen) oder Original\n"
           "Menues=Neu\n"
-          "; Helligkeit (Gamma) aus den Optionen des Spiels\n", f);
+          "; MenueHintergrund: Stadt (Kamerafahrt durch Dreamertown hinter dem Hauptmenue) oder Bild (Vorgabe auf dem Handy)\n", f);
+    fprintf(f, "MenueHintergrund=%s\n", tm_plat_mobile() ? "Bild" : "Stadt");
+    fputs("; Helligkeit (Gamma) aus den Optionen des Spiels\n", f);
     fprintf(f, "Gamma=%.2f\n", (double)g);
     fprintf(f, "\n[Lautstaerke]\n"
                "; 0..127 (Regler im Menue 0..10 mal 12,7)\n"

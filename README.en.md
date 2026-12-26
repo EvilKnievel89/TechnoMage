@@ -116,6 +116,8 @@ are in German: “Einstellungen” → “Anzeige”, then “Speichern”.
 
 The same page has window or fullscreen, resolution, VSync, frame rate and brightness.
 “FPS display” shows frames per second and the time needed per frame at the top.
+Behind the main menu the camera travels through Dreamertown. “Menu background” switches to
+a still picture; on the phone the picture is the default, it is less work for the device.
 
 ![Settings: the “Display” page](doku/bilder/einstellungen-anzeige.en.jpg)
 

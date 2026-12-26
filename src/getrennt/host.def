@@ -84,11 +84,16 @@ EXPORTS
     tm_ref_height
     tm_ref_width
     tm_save_thumb
+    tm_stadt_camera
+    tm_stadt_frame
+    tm_stadt_on
     tm_steady_after
     tm_steady_before
     tm_steady_char_begin
     tm_steady_char_end
     tm_steady_frame
+    tm_steady_product
+    tm_steady_tile
     tm_tempo_measure
     tm_tempo_min
     tm_tempo_part

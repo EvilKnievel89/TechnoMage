@@ -33,6 +33,7 @@
 #include "port.h"
 #include "rgl.h"
 #include "settings.h"
+#include "stadt.h"
 #include "tasten.h"
 #include "ui.h"
 #include "ui_draw.h"
@@ -102,6 +103,7 @@ static int g_mark_title;
 static tm_menu_set g_set;
 static tm_grafik_set g_disp, g_disp_saved;  /* Seite Anzeige: gewaehlt und gespeichert */
 static int g_gamma_saved;
+static int g_town, g_town_saved;            /* dazu: Stadt hinter dem Hauptmenue */
 static int g_rate[32], g_rates;
 static uint8_t* g_buf;                      /* Gastspeicher fuer Spielstandslisten */
 static uint8_t g_thumb[160 * 120];
@@ -343,7 +345,7 @@ static int pad_buttons(uint32_t bits, int from, int to, float cx, float y, float
 
 /* ------------------------------------------------------------ Einstellungen */
 enum { K_CHOICE, K_SLIDER, K_KEY, K_ACTION };
-enum { V_MODE, V_RES, V_SCALE, V_GFX, V_VSYNC, V_FPS, V_SHOW_FPS, V_SHOW_DEV, V_GAMMA, V_BRIGHT };     /* row_t.id je Seite */
+enum { V_MODE, V_RES, V_SCALE, V_GFX, V_VSYNC, V_FPS, V_SHOW_FPS, V_SHOW_DEV, V_GAMMA, V_BRIGHT, V_TOWN };     /* row_t.id je Seite */
 enum { SO_OUT, SO_VOL };                /* SO_VOL + 0..2 */
 enum { GA_LANG, GA_WHEEL, GA_VIB };
 typedef struct { int id; const char* label; int kind, value, max; const char* text; } row_t;
@@ -411,7 +413,7 @@ static int display_changed(void) {
     return g_disp.full != g_disp_saved.full || g_disp.w != g_disp_saved.w || g_disp.h != g_disp_saved.h ||
            g_disp.retro != g_disp_saved.retro || g_disp.vsync != g_disp_saved.vsync || g_disp.fps != g_disp_saved.fps ||
            g_disp.show_fps != g_disp_saved.show_fps || g_disp.show_dev != g_disp_saved.show_dev || g_disp.bright != g_disp_saved.bright ||
-           gamma_get() != g_gamma_saved;
+           gamma_get() != g_gamma_saved || g_town != g_town_saved;
 }
 
 static int rows(row_t* r) {
@@ -435,6 +437,7 @@ static int rows(row_t* r) {
         ROW(V_FPS, "FPS", K_CHOICE, rate_index(), g_rates - 1, rate_text());
         ROW(V_SHOW_FPS, T("FPS-Anzeige", "FPS display"), K_CHOICE, g_disp.show_fps, 1, on[g_disp.show_fps]);
         if (mobile) ROW(V_SHOW_DEV, T("Akku-Anzeige", "Battery display"), K_CHOICE, g_disp.show_dev, 2, dev[g_disp.show_dev]);
+        ROW(V_TOWN, T("Men\xFChintergrund", "Menu background"), K_CHOICE, g_town, 1, g_town ? "Dreamertown" : T("Bild", "Picture"));
         if (mobile) ROW(V_BRIGHT, T("Helligkeit", "Brightness"), K_SLIDER, g_disp.bright, 10, g_disp.bright ? NULL : "Auto");
         else ROW(V_GAMMA, T("Helligkeit", "Brightness"), K_SLIDER, gamma_get(), g.gamma_max, NULL);
         break;
@@ -473,6 +476,7 @@ static void row_set(int id, int v) {
         case V_FPS: g_disp.fps = g_rate[v]; break;
         case V_SHOW_FPS: g_disp.show_fps = v; break;
         case V_SHOW_DEV: g_disp.show_dev = v; break;
+        case V_TOWN: g_town = v; break;
         case V_BRIGHT: tm_plat_brightness(g_disp.bright = v); break;     /* sofort zu sehen */
         default: gamma_set(v); break;       /* schon beim Verstellen zu sehen */
         }
@@ -514,6 +518,7 @@ static void settings_open(void) {
     tm_grafik_get(&g_disp);
     g_disp_saved = g_disp;
     g_gamma_saved = gamma_get();
+    g_town = g_town_saved = tm_stadt_wanted();
     g_rates = tm_grafik_rates(g_rate, (int)(sizeof g_rate / sizeof g_rate[0]));
     g.gamma_max = gamma_get() > 10 ? 20 : 10;
     g.tab = TAB_VIEW;
@@ -527,6 +532,8 @@ static void display_save(void) {
         tm_grafik_save(&g_disp);
         g_disp_saved = g_disp;
         g_gamma_saved = gamma_get();
+        if (g_town != g_town_saved) tm_stadt_want(g_town);
+        g_town_saved = g_town;
         tm_ini_save();
     }
     g.msg = T("Gespeichert", "Saved");
@@ -607,6 +614,7 @@ static void slots_open(void) {
 /* Wie FUN_0044d520, Aktion 1. Aus dem Titelbild faellt dazu Bit 0 weg. */
 static int load_slot(int slot) {
     if (!call1(0x00429790u, (uint32_t)slot)) return 0;
+    tm_stadt_off();
     G32(MENU_CUR) = 0;
     G32(PAUSE_FLAGS) = 0;
     G32(GAME_MODE) = (G32(GAME_MODE) & ~0x207u) | 0x800u;
@@ -723,6 +731,7 @@ static void root_action(int i) {
     if (i == M_LOAD) { slots_open(); return; }
     /* wie FUN_00453d90 bei einer Aktion: Menue zu, Pause aus, Rueckruf */
     int pause = g.root == R_PAUSE;
+    if (tm_stadt_on() && i == M_NEW) tm_stadt_leave();
     G32(MENU_CUR) = 0;
     G32(PAUSE_FLAGS) &= ~1u;
     g.root = R_NONE;
@@ -950,11 +959,29 @@ static void run_input(void) {
     if (g.page == P_SLOTS && g.root) thumb_read();
 }
 
+/* Zeit bis zum Abspann, nicht waehrend Einstellungen und Laden; 1 = Abspann beginnt */
+static int title_idle(void) {
+    uint32_t dt = G32(TICK);
+    G32(TITLE_ANIM) += (dt << 5) >> 12;
+    if (g.page != P_ROOT || g.now - g.sel_since < 200) G32(TITLE_IDLE) = 0x7260;
+    if (!G32(TITLE_IDLE)) return 0;
+    G32(TITLE_IDLE) -= (dt << 4) >> 12;
+    if ((int32_t)G32(TITLE_IDLE) >= 1) return 0;
+    tm_stadt_leave();
+    G32(GAME_MODE) |= 0x40000u;
+    call0(0x00450E90u);
+    return 1;
+}
+
 int tm_ui_frame(void) {
     if (!g_on) return 0;
     uint32_t cur = G32(MENU_CUR), table = G32(MENU_TABLE), mode = G32(GAME_MODE);
     g.now = GetTickCount();
     int root = cur && table == tm_menu_main_table() ? R_MAIN : cur && table == tm_menu_pause_table() ? R_PAUSE : R_NONE;
+    if (tm_stadt_on()) {                    /* die Stadt laeuft als Spiel, ohne Menuetabelle */
+        if (mode != 0x800u) tm_stadt_off();
+        else root = R_MAIN;
+    }
     if (!root && g.root == R_SAVE && mode == 0x800u && (G32(PAUSE_FLAGS) & 1)) root = R_SAVE;
     if (!root && g.root == R_DEAD && mode == 0x200u) root = R_DEAD;
     if (root != g.root) {                   /* neu geoeffnet oder vom Spiel geschlossen */
@@ -968,7 +995,10 @@ int tm_ui_frame(void) {
     if (!root) return 0;
     if (call0(0x00423DB0u)) G32(PAD) = 0;   /* waehrend einer Blende keine Eingabe */
     run_input();
-    if (g.root && g.root != R_MAIN) {
+    if (tm_stadt_on()) {
+        if (!tm_stadt_wanted()) tm_stadt_leave();       /* umgestellt: ab jetzt zeichnet tm_ui_title */
+        else if (!title_idle()) mark();
+    } else if (g.root && g.root != R_MAIN) {
         if (g.root == R_DEAD) backdrop();
         mark();
     }
@@ -983,20 +1013,14 @@ int tm_ui_title(void) {
     call0(0x0040C2B0u);
     uint32_t v[3] = { G32(0x00563C74u), G32(0x00563C78u), G32(0x00563C7Cu) };
     tm_menu_call(0x0051B230u, 3, v);
-    g_mark_title = 1;
     backdrop();
-    mark();
-    /* Zeit bis zum Abspann, nicht waehrend Einstellungen und Laden */
-    uint32_t dt = G32(TICK);
-    G32(TITLE_ANIM) += (dt << 5) >> 12;
-    if (g.page != P_ROOT || g.now - g.sel_since < 200) G32(TITLE_IDLE) = 0x7260;
-    if (G32(TITLE_IDLE)) {
-        G32(TITLE_IDLE) -= (dt << 4) >> 12;
-        if ((int32_t)G32(TITLE_IDLE) < 1) {
-            G32(GAME_MODE) = mode | 0x40000u;
-            call0(0x00450E90u);
-        }
+    if (tm_stadt_wanted() && g.root == R_MAIN && g.page == P_ROOT) {    /* dieses Bild bleibt schwarz */
+        tm_stadt_enter();
+        return 1;
     }
+    g_mark_title = 1;
+    mark();
+    title_idle();
     return 1;
 }
 
@@ -1123,7 +1147,7 @@ static void draw_settings(void) {
         tx += w + 44;
     }
     ud_rect(x + 50, 226, 670, 1, ALPHA(C_BRASS, 0.6f));
-    float y = 247, h = keys ? 42.0f : n > 6 ? 57.0f : 64.0f, fs = keys ? 29.0f : 36.0f;
+    float y = 247, h = keys ? 42.0f : n > 7 ? 52.0f : n > 6 ? 57.0f : 64.0f, fs = keys ? 29.0f : 36.0f;
     for (int i = 0; i < n; i++, y += h) {
         int an = i == g.sel;
         uint32_t c = an ? C_GOLD : C_TEXT;
@@ -1172,7 +1196,7 @@ static void draw_settings(void) {
     if (g.tab == TAB_VIEW) {
         const char* what = g_disp.retro ? T("Retro: 640 x 480 in 4:3, ohne Verbesserungen", "Retro: 640 x 480 in 4:3, no enhancements")
                                         : T("Modern: Breitbild und alle Verbesserungen", "Modern: widescreen and all enhancements");
-        ud_text(what, x + 54, 655, 43, 27, C_DIM, UD_LEFT, 660);
+        ud_text(what, x + 54, n > 7 ? 670.0f : 655.0f, 43, 27, C_DIM, UD_LEFT, 660);
         float l = back_button(x, g.sel == n + 1, H_ROW + n + 1);
         l = foot_button(T("Speichern", "Save"), l - 44, g.sel == n, H_ROW + n);
         if (g.msg) ud_text(g.msg, x + 50, 749, 43, 33, C_GOLD, UD_LEFT, l - x - 74);
@@ -1445,7 +1469,7 @@ void tm_ui_draw(float z) {
     g.now = GetTickCount();
     ud_begin(z);
     if (title || g.root == R_DEAD) ud_cover(UT_BG);
-    else ud_rect(0, 0, ud_width(), 1080, 0x61000000u);
+    else ud_rect(0, 0, ud_width(), 1080, tm_stadt_on() ? 0x20000000u : 0x61000000u);
     ud_image(UT_SHADE, ud_width() - 1920, 0, 1920, 1080, 0xFFFFFFFFu);
     /* 620 breit, 72 vom rechten, 58 vom unteren Rand; Bild mit 50 Rand */
     ud_image(UT_LOGO, ud_width() - 72 - 620 - 50, 1080 - 58 - 147.5f - 50, 720, 247.5f, 0xFFFFFFFFu);

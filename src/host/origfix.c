@@ -18,6 +18,7 @@
 #include <string.h>
 #include <math.h>
 #include "guest.h"
+#include "stadt.h"
 #include "tempo.h"
 
 #define WORLD        0x00563C6Cu   /* Welt (LEVEL) und Abschnitt (STAGE) */
@@ -118,6 +119,7 @@ static void wake_pointer(void) {
  * Maustasten nur aus, solange der Zeiger zu sehen ist, also erst nach einigen
  * Mausbewegungen und nach jedem Schritt mit der Tastatur wieder nicht. */
 uint32_t tm_fix_message(uint32_t msg) {
+    msg = tm_stadt_message(msg);
     if ((msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_MBUTTONDOWN) && fixes_on())
         wake_pointer();
     return msg;
@@ -152,6 +154,7 @@ static int blow_let_go(void) {
 
 /* FUN_00428030 (Eingabe lesen, einmal je Bild). Rueckgabe wie blow_let_go. */
 int tm_fix_input(void) {
+    tm_stadt_input();
     if (!fixes_on()) return 0;
     /* eine gehaltene Maustaste zaehlt weiter, waehrend eine Taste den Helden
      * bewegt, und ihr Loslassen wird gesehen */

@@ -43,6 +43,7 @@
 #include "settings.h"
 #include "lang.h"
 #include "d3dhook.h"
+#include "stadt.h"
 #include "ui.h"
 #include "grafik.h"
 
@@ -482,5 +483,6 @@ void tm_menu_init(const char* game_dir) {
     for (unsigned i = 0; i < sizeof common / sizeof common[0]; i++) add_res(common[i][0], common[i][1]);
     add_res(dw, dh);
     add_res(rw, rh);
+    tm_stadt_init();
     tm_ui_init(game_dir);
 }
