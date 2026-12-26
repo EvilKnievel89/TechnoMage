@@ -4,12 +4,13 @@
 
 Macht aus der eigenen CD oder Installation von „TechnoMage – Die Rückkehr der
 Ewigkeit“ (Sunflowers, 2000) ein Spiel, das unter heutigem Windows und Linux läuft: hohe
-Auflösung, Breitbild, scharfe Schrift, Gamepad, neue Menüs.
+Auflösung, Breitbild, scharfe Schrift, Gamepad, neue Menüs. Auf Wunsch baut der
+Installer daraus auch eine App für Android-Handys.
 
 ![Das Hauptmenü](doku/bilder/hauptmenue.jpg)
 
 **Hier sind keine Spieldaten enthalten.** Du brauchst dein eigenes TechnoMage.
-Stand: Version 1.2 für Windows und Linux, unter Linux die erste Fassung.
+Stand: Version 1.3 für Windows und Linux, neu mit der App für Android.
 
 [Für Spieler](#für-spieler) · [Für Entwickler](#für-entwickler) · [Lizenz](#lizenz)
 
@@ -43,8 +44,11 @@ nach Sprache des Systems.
 - **Oder ein neueres Linux** auf einem 64-Bit-PC (x86_64) mit glibc ab 2.38, etwa
   Debian 13, Ubuntu 24.04 oder Fedora 39, dazu OpenGL 3.3 und ein Desktop mit X11 oder
   Wayland. Getestet ist bisher nur Debian 13 unter Windows (WSL).
-- **Etwa 2 GB freien Platz** am Ziel (mit allen fünf Sprachen 2,6 GB), während der Installation dazu 0,4 GB auf
-  dem Laufwerk mit dem Temp-Ordner.
+- **Etwa 2 GB freien Platz** am Ziel (mit allen fünf Sprachen 2,6 GB), während der
+  Installation dazu 0,4 GB auf dem Laufwerk mit dem Temp-Ordner. Mit der App für
+  Android sind es etwa 1,3 GB mehr.
+- **Für die App:** ein Android-Handy ab Android 8 (64 Bit, OpenGL ES 3.0) und einen
+  Controller, siehe [Auf dem Android-Handy](#auf-dem-android-handy).
 
 ## Installieren
 
@@ -61,9 +65,11 @@ nach Sprache des Systems.
    Hast du mehrere Images, lege sie in einen Ordner und wähle den Ordner: Der
    Installer findet die SCREENFUN-CD anhand der Prüfsumme und nimmt aus den anderen,
    was fehlt oder beschädigt ist, dazu die weiteren Sprachen.
-3. **Ziel wählen** und „Installieren“ drücken.
+3. **Ziel wählen** und ankreuzen, was du möchtest: „Spiel für diesen PC“, „App für
+   Android-Handys (APK)“ oder beides. Dann „Installieren“ drücken; ist nur die App
+   angekreuzt, heißt der Knopf „App bauen“.
 4. **Warten.** Der Code des Spiels wird auf deinem Rechner übersetzt. Auf dem
-   Entwicklungsrechner dauert das 2 Minuten, ältere Rechner brauchen länger.
+   Entwicklungsrechner dauert das 2 bis 3 Minuten, mit der App bis zu 5. Ältere Rechner brauchen länger.
 5. **Spielen:** über die Verknüpfung auf dem Desktop oder im Startmenü bzw.
    Anwendungsmenü.
 
@@ -72,6 +78,29 @@ nach Sprache des Systems.
 | ![Installer: Quelle und Ziel wählen](doku/bilder/installer-auswahl.jpg) | ![Installer: Fortschritt](doku/bilder/installer-fortschritt.jpg) |
 
 CD, Image oder Originalordner werden nur gelesen, nie verändert.
+
+## Auf dem Android-Handy
+
+![Das Pausemenü auf dem Handy](doku/bilder/handy.jpg)
+
+1. **App bauen:** im Installer „App für Android-Handys (APK)“ ankreuzen. Am Ende liegt
+   `TechnoMage-Android.apk` im Zielordner, je nach Sprachen 1 bis 1,3 GB groß.
+2. **Aufs Handy kopieren**, etwa per USB-Kabel, und dort in der Dateiverwaltung
+   antippen. Android fragt, ob Apps aus dieser Quelle installiert werden dürfen.
+3. **Controller verbinden** und starten. Die Menüs lassen sich auch antippen, zum Spielen
+   brauchst du den Controller; Tasten auf dem Bildschirm gibt es nicht.
+
+Unter „Einstellungen“ → „Anzeige“ gibt es auf dem Handy eigene Punkte: Renderauflösung,
+Akku und Temperaturen im Bild und die Helligkeit des Bildschirms. Bei FPS stehen die
+Bildraten deines Handys zur Wahl, etwa 60, 90 und 120. Höhere Werte brauchen mehr Strom.
+
+**Die APK enthält das ganze Spiel aus deiner CD. Sie ist nur für dich, gib sie nicht
+weiter.** Getestet ist sie auf dem Nothing Phone (2) und dem Samsung Galaxy A52s.
+
+**Neue Version der App:** wieder mit dem Installer bauen, auf demselben Rechner, und
+darüber installieren. Einstellungen und Spielstände bleiben. Eine APK von einem anderen
+Rechner nimmt das Handy nicht als Update an, weil sie mit einem anderen Schlüssel
+signiert ist. **Deinstallierst du die App, sind auch ihre Spielstände weg.**
 
 ## Modern oder Retro
 
@@ -83,8 +112,8 @@ Unter „Einstellungen“ → „Anzeige“ wechselst du die Grafik, auch mitten
 | ![Spielszene in Modern](doku/bilder/spiel-modern.jpg) | ![Dieselbe Szene in Retro](doku/bilder/spiel-retro.jpg) |
 | Volle Auflösung, Breitbild, größere Sichtweite, ruhiges Bild, scharfe Schrift | Wie das Original: 640×480 in 4:3 mit groben Bildpunkten, ohne Verbesserungen |
 
-Dort stehen auch Fenster oder Vollbild, Auflösung, VSync, Bildrate und
-Helligkeit:
+Dort stehen auch Fenster oder Vollbild, Auflösung, VSync, Bildrate und Helligkeit.
+„FPS-Anzeige“ blendet oben die Bilder pro Sekunde und die Rechenzeit je Bild ein.
 
 ![Einstellungen: Seite „Anzeige“](doku/bilder/einstellungen-anzeige.jpg)
 

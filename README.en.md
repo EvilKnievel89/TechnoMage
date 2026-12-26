@@ -5,11 +5,12 @@
 Turns your own CD or installation of “TechnoMage – Die Rückkehr der Ewigkeit”
 (TechnoMage: Return of Eternity, Sunflowers, 2000) into a game that runs on
 current Windows and Linux: high resolution, widescreen, crisp text, gamepad, new menus.
+If you like, the installer also builds an app for Android phones from it.
 
 ![The main menu](doku/bilder/hauptmenue.en.jpg)
 
 **No game data is included here.** You need your own copy of TechnoMage.
-Status: version 1.2 for Windows and Linux, the first release for Linux.
+Status: version 1.3 for Windows and Linux, now with the app for Android.
 
 > **Language:** The installer speaks English, French, German, Italian or Spanish,
 > depending on the language of the system. The game itself is based on a German edition.
@@ -45,8 +46,11 @@ You do not need “Source code”. Nothing else has to be installed.
 - **Or a recent Linux** on a 64-bit PC (x86_64) with glibc 2.38 or newer, such as Debian 13,
   Ubuntu 24.04 or Fedora 39, with OpenGL 3.3 and an X11 or Wayland desktop. So far only
   Debian 13 on Windows (WSL) has been tested.
-- **About 2 GB of free space** at the destination (2.6 GB with all five languages), plus 0.4 GB on the drive with
-  the temp folder during installation.
+- **About 2 GB of free space** at the destination (2.6 GB with all five languages), plus
+  0.4 GB on the drive with the temp folder during installation. The Android app needs
+  about 1.3 GB more.
+- **For the app:** an Android phone with Android 8 or newer (64-bit, OpenGL ES 3.0) and a
+  controller, see [On an Android phone](#on-an-android-phone).
 
 ## Installing
 
@@ -62,9 +66,11 @@ You do not need “Source code”. Nothing else has to be installed.
    If you have several images, put them into one folder and choose that folder: the
    installer finds the SCREENFUN CD by its checksum and takes whatever is missing or
    damaged from the others, plus the other languages.
-3. **Choose the destination** and press “Install”.
-4. **Wait.** The game's code is translated on your computer. This takes 2 minutes
-   on the development machine; older computers need longer.
+3. **Choose the destination** and tick what you want: “Game for this PC”, “App for
+   Android phones (APK)” or both. Then press “Install”; if only the app is ticked, the
+   button reads “Build app”.
+4. **Wait.** The game's code is translated on your computer. This takes 2 to
+   3 minutes on the development machine, up to 5 with the app. Older computers need longer.
 5. **Play:** use the shortcut on the desktop or in the Start or application menu.
 
 | Choosing source and destination | Installation in progress |
@@ -72,6 +78,29 @@ You do not need “Source code”. Nothing else has to be installed.
 | ![Installer: choosing source and destination](doku/bilder/installer-auswahl.en.jpg) | ![Installer: progress](doku/bilder/installer-fortschritt.en.jpg) |
 
 The CD, image or original folder is only read, never changed.
+
+## On an Android phone
+
+![The pause menu on the phone](doku/bilder/handy.en.jpg)
+
+1. **Build the app:** tick “App for Android phones (APK)” in the installer. At the end the destination folder
+   contains `TechnoMage-Android.apk`, 1 to 1.3 GB in size depending on the languages.
+2. **Copy it to the phone**, for example with a USB cable, and tap it in the file manager.
+   Android asks whether apps from this source may be installed.
+3. **Connect a controller** and start. You can also tap the menus, but to play you need the
+   controller; there are no on-screen buttons.
+
+On the phone “Settings” → “Display” has entries of its own: render resolution, battery and
+temperatures on screen, and the brightness of the display. FPS offers the refresh rates of
+your phone, such as 60, 90 and 120. Higher values use more power.
+
+**The APK contains the whole game from your CD. It is only for you, do not pass it on.**
+It has been tested on the Nothing Phone (2) and the Samsung Galaxy A52s.
+
+**New version of the app:** build it with the installer again, on the same computer, and
+install it over the old one. Settings and saved games are kept. The phone does not accept
+an APK from another computer as an update because it is signed with a different key.
+**If you uninstall the app, its saved games are gone too.**
 
 ## Modern or Retro
 
@@ -84,8 +113,8 @@ are in German: “Einstellungen” → “Anzeige”, then “Speichern”.
 | ![Game scene in Modern](doku/bilder/spiel-modern.jpg) | ![The same scene in Retro](doku/bilder/spiel-retro.jpg) |
 | Full resolution, widescreen, larger view distance, steady picture, crisp text | Like the original: 640×480 in 4:3 with coarse pixels, no improvements |
 
-The same page has window or fullscreen, resolution, VSync, frame rate and
-brightness:
+The same page has window or fullscreen, resolution, VSync, frame rate and brightness.
+“FPS display” shows frames per second and the time needed per frame at the top.
 
 ![Settings: the “Display” page](doku/bilder/einstellungen-anzeige.en.jpg)
 
