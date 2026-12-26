@@ -24,6 +24,8 @@ void  ud_grad(float x, float y, float w, float h, uint32_t left, uint32_t right)
 void  ud_frame(float x, float y, float w, float h, float t, uint32_t c);
 void  ud_image(int tex, float x, float y, float w, float h, uint32_t c);
 void  ud_image_rot(int tex, float cx, float cy, float w, float h, float angle, uint32_t c);
+/* drehender Dolch (dolch.h), h hoch; Rueckgabe 0: Bild fehlt */
+int   ud_dagger(float cx, float cy, float h, float turn, uint32_t c);
 void  ud_nine(int tex, float x, float y, float w, float h, float edge, uint32_t c);
 void  ud_cover(int tex);                 /* ganzes Bild fuellend, mittig */
 

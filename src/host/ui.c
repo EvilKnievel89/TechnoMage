@@ -34,6 +34,7 @@
 #include "rgl.h"
 #include "settings.h"
 #include "stadt.h"
+#include "dolch.h"
 #include "tasten.h"
 #include "ui.h"
 #include "ui_draw.h"
@@ -1070,6 +1071,12 @@ static void gear(float cx, float cy, float size, float a) {
     ud_image(UT_CORE, cx - size * 0.185f, cy - size * 0.185f, size * 0.37f, size * 0.37f, ALPHA(0xFFFFFF, a * puls));
 }
 
+/* Marke vor dem gewaehlten Eintrag; ohne Bild des Dolchs das Zahnrad */
+static void marker(float right, float y, float a) {
+    float turn = (float)(g.now % 4800u) / 4800.0f * 6.2831853f;
+    if (!ud_dagger(right - 52.0f, y + 42.0f, 86, turn, ALPHA(0xFFFFFF, a))) gear(right - 52.0f, y + 44.0f, 60, a);
+}
+
 static void draw_list(void) {
     float right = ud_width() - 78.0f, y = 1080.0f - 262.0f - 88.0f * M_N;
     if (g_start[0]) {                       /* Startpunkt ueber "Neues Spiel" */
@@ -1095,7 +1102,7 @@ static void draw_list(void) {
         }
         ud_text(s, right, y + 2, 88, 64, ALPHA(0x000000, 0.9f), UD_RIGHT, 0);
         ud_text(s, right, y, 88, 64, an ? C_GOLD : C_TEXT, UD_RIGHT, 0);
-        if (an) gear(right - w - 52.0f, y + 44.0f, 60, e);
+        if (an) marker(right - w, y, e);
         hit(H_ROW + i, right - w - 96.0f, y, w + 96.0f, 88);
     }
 }
@@ -1500,6 +1507,8 @@ void tm_ui_init(const char* game_dir) {
         fprintf(stderr, "[menue] %s unvollstaendig, alte Menues (scripts/make_menu.py)\n", dir);
         return;
     }
+    GetPrivateProfileStringA("Anzeige", "MenueDolch", "Hell", v, sizeof v, tm_settings_path());
+    tm_dolch_init(game_dir, !_stricmp(v, "Original"));
     g_buf = hc_alloc(0x200 + sizeof g_thumb);
     g_on = 1;
     fprintf(stderr, "[menue] neue Menues aktiv\n");

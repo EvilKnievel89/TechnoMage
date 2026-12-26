@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "dolch.h"
 #include "plat.h"
 #include "port.h"
 #include "rgl.h"
@@ -283,6 +284,19 @@ void ud_image_rot(int t, float cx, float cy, float w, float h, float angle, uint
     const float uv[4][2] = { { iu, iv }, { 1 - iu, iv }, { 1 - iu, 1 - iv }, { iu, 1 - iv } };
     const uint32_t cc[4] = { c, c, c, c };
     quad(id, p, uv, cc);
+}
+
+int ud_dagger(float cx, float cy, float h, float turn, uint32_t c) {
+    static unsigned tex;
+    int w, hh;
+    const uint32_t* px = tm_dolch_render(h * g_s, turn, &w, &hh);
+    if (!px) return 0;
+    if (!tex) tex = rgl_tex_new();
+    if (g_cur == tex) flush();
+    rgl_tex_upload(tex, w, hh, px);
+    float x = floorf(cx * g_s - (float)w * 0.5f + 0.5f), y = floorf(cy * g_s - (float)hh * 0.5f + 0.5f);
+    box(tex, x, y, x + (float)w, y + (float)hh, 0, 0, 1, 1, c, c);
+    return 1;
 }
 
 /* Neun Felder: Ecken (Viertel des Bilds) behalten ihre Groesse edge. */
