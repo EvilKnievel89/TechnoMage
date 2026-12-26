@@ -255,7 +255,8 @@ python konverter/konverter.py QUELLE --zweite QUELLE --ziel ORDNER
 ```
 
 `QUELLE` darf auch ein Ordner mit mehreren Images sein. `--zweite` ist nur bei
-beschädigten Quellen nötig, `--pruefen` prüft nur, `--android` baut dazu die APK.
+beschädigten Quellen nötig, `--pruefen` prüft nur, `--android` baut dazu die
+APK, `--nur-android` nur die APK.
 `--sprache de|en|fr|it|es` gilt auch hier. Unter Linux geht das auch mit dem fertigen
 Installer, etwa auf einem Rechner ohne Desktop:
 

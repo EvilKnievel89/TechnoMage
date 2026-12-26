@@ -20,6 +20,9 @@ TEXTE = {
         'créer aussi une application Android (APK dans le dossier de destination, pour votre usage personnel uniquement)',
         "creare anche un'app per Android (APK nella cartella di destinazione, solo per uso personale)",
         'crear también una app para Android (APK en la carpeta de destino, solo para uso personal)'),
+    'build only the app for Android, without the game for the PC': (
+        "créer seulement l'application Android, sans le jeu pour PC", "creare solo l'app per Android, senza il gioco per PC",
+        'crear solo la app para Android, sin el juego para PC'),
     'done': ('terminé', 'fatto', 'listo'),
     # Quelle
     'installed game folder': ('jeu installé', 'gioco installato', 'juego instalado'),
@@ -134,6 +137,9 @@ TEXTE = {
     # Eingabefenster
     'Source: %s\nTarget: %s\n': ('Source\u00a0: %s\nCible\u00a0:  %s\n', 'Origine:      %s\nDestinazione: %s\n',
                                  'Origen:  %s\nDestino: %s\n'),
+    '\nDone after %.1f minutes. The Android app:\n  %s': (
+        "\nTerminé après %.1f minutes. L'application Android\u00a0:\n  %s", "\nFinito dopo %.1f minuti. L'app per Android:\n  %s",
+        '\nListo tras %.1f minutos. La app para Android:\n  %s'),
     '\nDone after %.1f minutes. To play, start:\n  %s': (
         '\nTerminé après %.1f minutes. Pour jouer, lancez\u00a0:\n  %s', '\nFinito dopo %.1f minuti. Per giocare avvia:\n  %s',
         '\nListo tras %.1f minutos. Para jugar, inicia:\n  %s'),

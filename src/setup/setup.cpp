@@ -4,7 +4,7 @@
  * (konverter/konverter.py), der gepackt an dieser EXE haengt. Er laeuft
  * unsichtbar und meldet seinen Fortschritt zeilenweise (--maschine).
  *
- * TechnoMage-Installer-Windows-AMD64.exe [--quelle PFAD] [--zweite PFAD] [--ziel ORDNER] [--android] [--los] [--sprache de|en|fr|it|es]
+ * TechnoMage-Installer-Windows-AMD64.exe [--quelle PFAD] [--zweite PFAD] [--ziel ORDNER] [--android | --nur-android] [--los] [--sprache de|en|fr|it|es]
  */
 #include "zeichnen.h"
 #include "nutzlast.h"
@@ -49,7 +49,7 @@ const wchar_t* const SCHRITT[][2] = { { L"Spieldateien kopieren", L"Copying game
 enum { M_ZEILE = WM_APP + 1, M_ENDE, M_ENTPACKT };
 enum Seite { S_WAHL, S_LAUF, S_FERTIG, S_FEHLER };
 enum Knopf {
-    K_KEINER, K_IMAGE, K_ORDNER, K_IMAGE2, K_ORDNER2, K_ZIEL, K_DESKTOP, K_START, K_ANDROID, K_LOS, K_ENDE, K_ABBRUCH, K_JA, K_NEIN,
+    K_KEINER, K_IMAGE, K_ORDNER, K_IMAGE2, K_ORDNER2, K_ZIEL, K_PC, K_DESKTOP, K_START, K_ANDROID, K_LOS, K_ENDE, K_ABBRUCH, K_JA, K_NEIN,
     K_SPIELEN, K_OEFFNEN, K_ZURUECK, K_KLEIN, K_ZU
 };
 using Gdiplus::RectF;
@@ -70,7 +70,9 @@ bool g_bereit;
 std::wstring g_startfehler;
 
 std::wstring g_quelle, g_zweite, g_ziel;
-bool g_desktop = true, g_menue = true, g_android, g_los;
+bool g_pc = true, g_android;                     // was entstehen soll
+bool g_desktop = true, g_menue = true, g_los;
+bool nur_app() { return !g_pc; }
 // Ergebnis der Pruefung
 bool g_prueft, g_gut;
 std::wstring g_art, g_mangel;                   // Mangel: Erklaerung, warum es so nicht geht
@@ -213,12 +215,13 @@ unsigned long long frei(std::wstring p) {
 
 bool gibt_es(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
+/* Eine APK aus einem frueheren Lauf zaehlt nicht */
 bool leer(const std::wstring& p) {
     WIN32_FIND_DATAW d;
     HANDLE h = FindFirstFileW((p + L"\\*").c_str(), &d);
     if (h == INVALID_HANDLE_VALUE) return true;
     bool l = true;
-    do if (wcscmp(d.cFileName, L".") && wcscmp(d.cFileName, L"..")) l = false; while (l && FindNextFileW(h, &d));
+    do if (wcscmp(d.cFileName, L".") && wcscmp(d.cFileName, L"..") && _wcsicmp(d.cFileName, L"TechnoMage-Android.apk")) l = false; while (l && FindNextFileW(h, &d));
     FindClose(h);
     return l;
 }
@@ -321,7 +324,7 @@ void verknuepfung(REFKNOWNFOLDERID wo, const wchar_t* probe) {
 void leiste(TBPFLAG art) { if (g_leiste) g_leiste->SetProgressState(g_fenster, art); }
 
 void los() {
-    if (!g_gut || g_seite != S_WAHL) return;
+    if (!g_gut || g_seite != S_WAHL || !(g_pc || g_android)) return;
     g_seite = S_LAUF;
     g_fokus = 0;
     g_frage = false;
@@ -332,7 +335,7 @@ void los() {
     g_beginn = GetTickCount();
     leiste(TBPF_NORMAL);
     SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
-    if (!starten(quellen() + (g_android ? L" --android" : L"") + L" --ziel" + arg(g_ziel))) nicht_gestartet();
+    if (!starten(quellen() + (nur_app() ? L" --nur-android" : g_android ? L" --android" : L"") + L" --ziel" + arg(g_ziel))) nicht_gestartet();
 }
 
 /* Nach Abbruch oder Fehler: angefangene Dateien entfernen */
@@ -350,8 +353,8 @@ void lauf_zu_ende(bool gut) {
     g_frage = false;
     g_fokus = 0;
     if (gut) {
-        if (g_desktop) verknuepfung(FOLDERID_Desktop, L"\\desktop.lnk");
-        if (g_menue) verknuepfung(FOLDERID_Programs, L"\\start.lnk");
+        if (g_pc && g_desktop) verknuepfung(FOLDERID_Desktop, L"\\desktop.lnk");
+        if (g_pc && g_menue) verknuepfung(FOLDERID_Programs, L"\\start.lnk");
         g_seite = S_FERTIG;
         if (GetForegroundWindow() != g_fenster) {
             FLASHWINFO f = { sizeof f, g_fenster, FLASHW_TRAY | FLASHW_TIMERNOFG, 0, 0 };
@@ -385,7 +388,7 @@ void zeile(const std::wstring& z) {
             : eine ? T(L"Sie l\u00e4sst sich aus einer zweiten Quelle erg\u00e4nzen, etwa einer Installation oder der CD.", L"It can be taken from a second source, such as an installation or the CD.")
                    : T(L"Sie lassen sich aus einer zweiten Quelle erg\u00e4nzen, etwa einer Installation oder der CD.", L"They can be taken from a second source, such as an installation or the CD."));
     } else if (f[0] == L"G") g_platz = _wcstoui64(f[1].c_str(), nullptr, 10), g_platz_android = _wcstoui64(f[2].c_str(), nullptr, 10);
-    else if (f[0] == L"H") g_app = std::wstring(T(L"F\u00fcrs Handy liegt TechnoMage-Android.apk im Spielordner: aufs Handy kopieren und dort antippen. Zum Spielen brauchst du einen Controller. Die App enth\u00e4lt das ganze Spiel und ist nur f\u00fcr dich, bitte nicht weitergeben.", L"TechnoMage-Android.apk is in the game folder: copy it to your phone and tap it there. You need a controller to play. The app contains the whole game and is for you only, please do not share it.")) + (f[1].empty() ? L"" : L" " + f[1]), g_app_lang = !f[1].empty();
+    else if (f[0] == L"H") g_app = std::wstring(T(L"F\u00fcrs Handy liegt TechnoMage-Android.apk im Zielordner: aufs Handy kopieren und dort antippen. Zum Spielen brauchst du einen Controller. Die App enth\u00e4lt das ganze Spiel, bitte nicht weitergeben.", L"TechnoMage-Android.apk is in the destination folder: copy it to your phone and tap it there. You need a controller to play. The app contains the whole game and is for you only, please do not share it.")) + (f[1].empty() ? L"" : L" " + f[1]), g_app_lang = !f[1].empty();
     else if (f[0] == L"W") g_app = std::wstring(T(L"Das Spiel ist fertig, nur die App f\u00fcr Android lie\u00df sich nicht bauen: ", L"The game is ready, only the Android app could not be built: ")) + text(f[1]), g_app_fehlt = g_app_lang = true;
     else if (f[0] == L"S") g_schritt = _wtoi(f[1].c_str());
     else if (f[0] == L"P") {
@@ -474,15 +477,18 @@ void pfadfeld(const std::wstring& s, const wchar_t* leerer, float y) {
     z_pfad(s.empty() ? leerer : s, PX + 66, y, 638, 50, 25, s.empty() ? C_OFF : C_TEXT);
 }
 
-void haken(int id, bool gesetzt, const wchar_t* s, float y) {
-    float x = PX + 50;
-    bool hell = an(id);
-    if (hell) { z_verlauf(PX + 27, y, 716, 44, 0x6B965FFFu, 0x0F965FFFu); z_rechteck(PX + 27, y, 4, 44, C_GOLD); }
+/* schmal: nur so breit wie der Text, sonst ganze Zeile. Rueckgabe: rechte Kante */
+float haken(int id, bool gesetzt, const wchar_t* s, float y, float x = PX + 50, bool schmal = false, bool aktiv = true) {
+    bool hell = aktiv && an(id);
+    float w = schmal ? 42 + z_breite(s, 32) : 0, l = schmal ? x - 14 : PX + 27, b = schmal ? w + 28 : 716;
+    if (hell) { z_verlauf(l, y, b, 44, 0x6B965FFFu, 0x0F965FFFu); z_rechteck(l, y, 4, 44, C_GOLD); }
     z_rechteck(x, y + 9, 26, 26, 0x80000000u);
-    z_rahmen(x, y + 9, 26, 26, 2, hell ? C_GOLD : C_BRASS);
-    if (gesetzt) { z_linie(x + 6, y + 22, x + 11, y + 28, 3.2f, C_GOLD); z_linie(x + 11, y + 28, x + 21, y + 15, 3.2f, C_GOLD); }
-    z_text(s, x + 42, y, 44, 32, hell ? C_GOLD : C_TEXT);
-    feld(id, PX + 27, y, 716, 44);
+    z_rahmen(x, y + 9, 26, 26, 2, !aktiv ? C_OFF : hell ? C_GOLD : C_BRASS);
+    uint32_t c = aktiv ? C_GOLD : C_OFF;
+    if (gesetzt) { z_linie(x + 6, y + 22, x + 11, y + 28, 3.2f, c); z_linie(x + 11, y + 28, x + 21, y + 15, 3.2f, c); }
+    z_text(s, x + 42, y, 44, 32, !aktiv ? C_OFF : hell ? C_GOLD : C_TEXT);
+    if (aktiv) feld(id, l, y, b, 44);
+    return x + w;
 }
 
 std::wstring gb(unsigned long long n) {
@@ -543,23 +549,29 @@ void seite_wahl() {
     unsigned long long noetig = g_platz + (g_android ? g_platz_android : 0);
     raum = platz > noetig;
     z_absatz(T(L"Ben\u00f6tigt ", L"Needs ") + gb(noetig) + T(L", frei sind ", L", available: ") + gb(platz) + L".", PX + 50, y + 110, 670, 34, 24, raum ? C_DIM : C_GOLD);
-    haken(K_DESKTOP, g_desktop, T(L"Verkn\u00fcpfung auf dem Desktop", L"Shortcut on the desktop"), 596);
-    haken(K_START, g_menue, T(L"Eintrag im Startmen\u00fc", L"Entry in the Start menu"), 640);
-    haken(K_ANDROID, g_android, T(L"Dazu eine App f\u00fcr Android bauen (APK)", L"Also build an app for Android phones (APK)"), 684);
+    haken(K_PC, g_pc, T(L"Spiel f\u00fcr diesen PC", L"Game for this PC"), 596);
+    const wchar_t* kurz = T(L"Verkn\u00fcpfung:", L"Shortcuts:");
+    z_text(kurz, PX + 92, 640, 44, 32, g_pc ? C_DIM : C_OFF);
+    float x = haken(K_DESKTOP, g_desktop, T(L"Desktop", L"Desktop"), 640, PX + 92 + z_breite(kurz, 32) + 20, true, g_pc);
+    haken(K_START, g_menue, T(L"Startmen\u00fc", L"Start menu"), 640, x + 28, true, g_pc);
+    haken(K_ANDROID, g_android, T(L"App f\u00fcr Android-Handys (APK)", L"App for Android phones (APK)"), 684);
     z_rechteck(PX + 50, 728, 670, 1, ALPHA(C_BRASS, .6f));
     knopf(K_ENDE, T(L"Beenden", L"Quit"), PX + 50, 749, 43, 36, LINKS);
-    knopf(K_LOS, T(L"Installieren", L"Install"), PX + 706, 749, 43, 36, RECHTS, g_gut && raum);
+    knopf(K_LOS, g_android && nur_app() ? T(L"App bauen", L"Build app") : T(L"Installieren", L"Install"), PX + 706, 749, 43, 36, RECHTS, g_gut && raum && (g_pc || g_android));
 }
 
 void seite_lauf() {
-    tafel(64, 760, T(L"Installation l\u00e4uft", L"Installing"));
+    tafel(64, 760, nur_app() ? T(L"App wird gebaut", L"Building the app") : T(L"Installation l\u00e4uft", L"Installing"));
     float y = 186;
-    for (int i = 0; i < (g_android ? 6 : 5); i++, y += g_android ? 56 : 58) {
-        bool jetzt = i + 1 == g_schritt, war = i + 1 < g_schritt;
+    int nr = 0;
+    for (int i = 0; i < 6; i++) {
+        if (nur_app() ? i == 3 || i == 4 : i == 5 && !g_android) continue;
+        bool jetzt = ++nr == g_schritt, war = nr < g_schritt;
         if (jetzt) { z_verlauf(PX + 27, y, 716, 54, 0x6B965FFFu, 0x0F965FFFu); z_rechteck(PX + 27, y, 4, 54, C_GOLD); z_zahnrad(PX + 72, y + 27, 40, g_jetzt, 1); }
         if (war) { z_linie(PX + 62, y + 28, PX + 69, y + 36, 3.6f, C_BRASS); z_linie(PX + 69, y + 36, PX + 83, y + 18, 3.6f, C_BRASS); }
         if (!war && !jetzt) z_rechteck(PX + 69, y + 24, 7, 7, C_OFF);
         z_text(T(SCHRITT[i][0], SCHRITT[i][1]), PX + 112, y, 54, 36, jetzt ? C_GOLD : war ? C_TEXT : C_OFF);
+        y += g_android && g_pc ? 56 : 58;
     }
     // Balken wie die Regler der Einstellungen, nur groesser
     g_gezeigt += (g_anteil - g_gezeigt) * .15f;
@@ -586,7 +598,8 @@ void seite_lauf() {
             : T(L"Noch etwa ", L"About ") + std::to_wstring(m) + T(L" Minuten", L" minutes left");
     }
     z_text(r, PX + 50, y + 42, 50, 32, C_DIM);
-    z_absatz(T(L"Der Code des Spiels wird auf deinem Rechner f\u00fcr heutiges Windows \u00fcbersetzt. Du kannst so lange weiterarbeiten.", L"The game's code is being translated for current Windows on your computer. You can keep working in the meantime."),
+    z_absatz(nur_app() ? T(L"Der Code des Spiels wird auf deinem Rechner f\u00fcr Android \u00fcbersetzt. Du kannst so lange weiterarbeiten.", L"The game's code is being translated for Android on your computer. You can keep working in the meantime.") :
+             T(L"Der Code des Spiels wird auf deinem Rechner f\u00fcr heutiges Windows \u00fcbersetzt. Du kannst so lange weiterarbeiten.", L"The game's code is being translated for current Windows on your computer. You can keep working in the meantime."),
              PX + 50, 640, 670, 70, 23, C_DIM);
     z_rechteck(PX + 50, 728, 670, 1, ALPHA(C_BRASS, .6f));
     if (g_frage) {
@@ -600,20 +613,22 @@ void seite_fertig() {
     // unten frei wie im Hauptmenue
     const wchar_t* const t[] = { T(L"Spielen", L"Play"), T(L"Ordner \u00f6ffnen", L"Open folder"), T(L"Beenden", L"Quit") };
     const int id[] = { K_SPIELEN, K_OEFFNEN, K_ENDE };
-    const float rechts = 1842, hoch = g_app_lang ? 119.0f : 92.0f, titel = g_app_lang ? 353.0f : 380.0f;
-    z_schein(T(L"TechnoMage ist installiert", L"TechnoMage is installed"), rechts, titel, 70, 52, 0xE6000000u, RECHTS);
-    z_schein(T(L"TechnoMage ist installiert", L"TechnoMage is installed"), rechts, titel, 70, 52, 0xE6000000u, RECHTS);
-    z_text(T(L"TechnoMage ist installiert", L"TechnoMage is installed"), rechts, titel, 70, 52, C_GOLD, RECHTS);
+    const int ab = nur_app() ? 1 : 0;           // nur die App: ohne "Spielen", alles eine Zeile tiefer
+    const float rechts = 1842, hoch = g_app_lang ? 119.0f : 92.0f, tief = 548.0f + 88 * ab, titel = tief - hoch - 76;
+    const wchar_t* kopf = nur_app() ? T(L"Die App ist fertig", L"The app is ready") : T(L"TechnoMage ist installiert", L"TechnoMage is installed");
+    z_schein(kopf, rechts, titel, 70, 52, 0xE6000000u, RECHTS);
+    z_schein(kopf, rechts, titel, 70, 52, 0xE6000000u, RECHTS);
+    z_text(kopf, rechts, titel, 70, 52, C_GOLD, RECHTS);
     if (!g_app.empty()) {                       // zur App fuer Android, links neben den Knoepfen
-        z_rechteck(rechts - 764, 548 - hoch, 764, hoch, ALPHA(C_NIGHT, .82f));
-        z_rechteck(rechts - 764, 548 - hoch, 3, hoch, g_app_fehlt ? C_GOLD : C_BRASS);
-        z_absatz(g_app, rechts - 746, 554 - hoch, 734, hoch - 12, 22, g_app_fehlt ? C_GOLD : C_TEXT);
+        z_rechteck(rechts - 764, tief - hoch, 764, hoch, ALPHA(C_NIGHT, .82f));
+        z_rechteck(rechts - 764, tief - hoch, 3, hoch, g_app_fehlt ? C_GOLD : C_BRASS);
+        z_absatz(g_app, rechts - 746, tief + 6 - hoch, 734, hoch - 12, 22, g_app_fehlt ? C_GOLD : C_TEXT);
     }
     bool eins = false;
     for (int i : id) eins |= g_maus == i || (g_tab && g_fokus == i);
-    float y = 1080 - 262 - 88 * 3;
-    for (int i = 0; i < 3; i++, y += 88) {
-        bool hell = an(id[i]) || (!eins && !i);
+    float y = 1080 - 262 - 88.0f * (3 - ab);
+    for (int i = ab; i < 3; i++, y += 88) {
+        bool hell = an(id[i]) || (!eins && i == ab);
         float w = z_breite(t[i], 64);
         z_schein(t[i], rechts, y, 88, 64, 0xCC000000u, RECHTS);
         if (hell) {
@@ -682,6 +697,7 @@ void druecken(int id) {
     case K_ZIEL:
         if (g_angefangen) aufraeumen();
         ziel_setzen(dialog(true, T(L"Wohin soll TechnoMage?", L"Where should TechnoMage go?"), g_ziel)); break;
+    case K_PC: g_pc = !g_pc; break;
     case K_DESKTOP: g_desktop = !g_desktop; break;
     case K_START: g_menue = !g_menue; break;
     case K_ANDROID: g_android = !g_android; break;
@@ -724,7 +740,7 @@ void taste(WPARAM t) {
         g_tab = true;
         g_maus = 0;
     } else if (t == VK_RETURN || t == VK_SPACE) {
-        int id = g_tab && i >= 0 ? g_fokus : g_seite == S_FERTIG ? K_SPIELEN : g_seite == S_WAHL && g_gut ? K_LOS : 0;
+        int id = g_tab && i >= 0 ? g_fokus : g_seite == S_FERTIG ? nur_app() ? K_OEFFNEN : K_SPIELEN : g_seite == S_WAHL && g_gut ? K_LOS : 0;
         for (auto& f : g_felder) if (f.id == id) { druecken(id); return; }
     } else if (t == VK_ESCAPE) {
         if (g_frage) { druecken(K_NEIN); return; }
@@ -824,6 +840,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int zeigen) {
         std::wstring s = a[i];
         if (s == L"--los") g_los = true;
         else if (s == L"--android") g_android = true;
+        else if (s == L"--nur-android") g_android = true, g_pc = false;
         else if (s == L"--ohne-verknuepfungen") g_desktop = g_menue = false;
         else if (i + 1 < n && s == L"--quelle") g_quelle = a[++i];
         else if (i + 1 < n && s == L"--zweite") g_zweite = a[++i];

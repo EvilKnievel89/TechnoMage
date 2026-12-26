@@ -1,7 +1,7 @@
 """TechnoMage-Konverter: aus der eigenen CD oder Installation ein Spiel fuer heutige PCs.
 
-Aufruf: konverter.py QUELLE [--zweite QUELLE] [--ziel ORDNER] [--pruefen] [--android] [--kerne N]
-                     [--arbeit-behalten] [--sprache de|en|fr|it|es]
+Aufruf: konverter.py QUELLE [--zweite QUELLE] [--ziel ORDNER] [--pruefen] [--android | --nur-android]
+                     [--kerne N] [--arbeit-behalten] [--sprache de|en|fr|it|es]
 
 QUELLE ist der Ordner einer Installation, ein CD-Laufwerk oder ein CD-Image
 (ISO, BIN, CUE, IMG, MDF), oder ein Ordner mit mehreren Images. Fehlt dort etwas
@@ -57,7 +57,8 @@ ORDNER = ('Gfx', 'Lev', 'Rul', 'Sfx', 'Txt', 'Mov', 'Mus', 'Spc')
 EINSTELLUNG = 'TECHMAGE.CFG'            # gibt es nur, wenn der Spieler sie angelegt hat
 VERZICHTBAR = ('music.cfg', 'technomage.ico', 'handbuch.pdf', 'steuerung.pdf', 'readme.rtf')
 BEILAGEN = ('SDL2.dll', 'OpenAL32.dll') if system.WINDOWS else ('lib', 'TechnoMage.png')
-EIGENES = ('TechnoMage_entpackt.exe', 'TechnoMage-Android.apk', system.PROGRAMM, system.SPIELCODE, *BEILAGEN, 'hd', 'menue', 'Lizenzen', '_arbeit')
+APK = 'TechnoMage-Android.apk'          # gehoert dem Spieler: bleibt beim Aufraeumen liegen
+EIGENES = ('TechnoMage_entpackt.exe', system.PROGRAMM, system.SPIELCODE, *BEILAGEN, 'hd', 'menue', 'Lizenzen', '_arbeit')
 ARBEITSPLATZ = 900 * 1000 * 1000        # Zwischendateien und erzeugte Bilder (gemessen 0,8 GB)
 
 # Deutsch, Englisch, Sekunden auf dem Entwicklungsrechner
@@ -67,6 +68,7 @@ SCHRITTE = (('Spieldateien kopieren', 'Copying game files', 5),
             ('Programm bauen (dauert am l\u00e4ngsten)', 'Building the program (takes longest)', 65),
             ('Spiel zusammenstellen', 'Assembling the game', 1),
             ('App f\u00fcr Android bauen', 'Building the Android app', 75))        # nur mit --android
+NUR_APP = SCHRITTE[:3] + SCHRITTE[-1:]                                  # --nur-android
 
 
 def finde(ordner, name):
@@ -82,9 +84,9 @@ def finde(ordner, name):
 class Anzeige:
     """Fuer das Eingabefenster."""
 
-    def __init__(self, android=False):
+    def __init__(self, schritte):
         self.nr, self.start = 0, time.time()
-        self.schritte = SCHRITTE if android else SCHRITTE[:-1]
+        self.schritte = schritte
 
     def melde(self, art, *felder):
         if art in 'QZMHW':
@@ -109,8 +111,8 @@ class Anzeige:
 class Maschine(Anzeige):
     """Fuer das Installationsprogramm."""
 
-    def __init__(self, android=False):
-        super().__init__(android)
+    def __init__(self, schritte):
+        super().__init__(schritte)
         self.aus = sys.stdout
 
     def melde(self, art, *felder):
@@ -300,7 +302,7 @@ def zielordner(ziel, quellen):
         if a == b or b.startswith(a + os.sep) or (k.art == 'ordner' and a.startswith(b + os.sep)):
             raise Abbruch(T('Das Ziel muss ein anderer Ordner als die Quelle sein.', 'The destination must be a different folder from the source.'))
     marke = os.path.join(ziel, MARKE)
-    if os.path.isdir(ziel) and os.listdir(ziel) and not os.path.exists(marke):
+    if os.path.isdir(ziel) and set(os.listdir(ziel)) - {APK} and not os.path.exists(marke):
         raise Abbruch(T('Der Zielordner enth\u00e4lt schon andere Dateien:\n%s\nBitte einen leeren Ordner w\u00e4hlen.',
                         'The destination folder already contains other files:\n%s\nPlease choose an empty folder.') % ziel)
     try:
@@ -331,6 +333,8 @@ def aufraeumen(ziel):
             shutil.rmtree(p, ignore_errors=True)
         elif os.path.exists(p):
             os.remove(p)
+    if os.path.exists(os.path.join(ziel, '_arbeit')):
+        return                          # noch etwas gesperrt: Der Ordner bleibt als unserer erkennbar
     os.remove(marke)
     try:
         os.rmdir(ziel)
@@ -429,18 +433,26 @@ def kerne_vorgabe():
 def umwandeln(a, z):
     b = Bestand(a.quellen)
     b.programm()
-    ziel = os.path.abspath(a.ziel)
-    zielordner(ziel, b.quellen)
+    haupt = ziel = os.path.abspath(a.ziel)
+    zielordner(haupt, b.quellen)
     if not a.maschine:
         print(T('Quelle: %s\nZiel:   %s\n', 'Source: %s\nTarget: %s\n') % ('\n        '.join(k.pfad for k in b.quellen), ziel))
     arbeit = os.path.join(ziel, '_arbeit')
-    shutil.rmtree(arbeit, ignore_errors=True)
-    os.makedirs(arbeit)
+    os.makedirs(arbeit, exist_ok=True)
+    for name in os.listdir(arbeit):
+        p = os.path.join(arbeit, name)
+        if not os.path.isdir(p):
+            os.remove(p)
+        elif name != 'spiel' or not a.nur_android:      # schon von der CD Kopiertes behalten
+            shutil.rmtree(p, ignore_errors=True)
+    if a.nur_android:                   # der Spielordner entsteht nur voruebergehend
+        ziel = os.path.join(arbeit, 'spiel')
+        os.makedirs(ziel, exist_ok=True)
     kerne = a.kerne or kerne_vorgabe()
     log = open(os.path.join(arbeit, 'protokoll.txt'), 'w', encoding='utf-8')
     try:
         z.schritt()
-        kopieren(b, ziel, z, a.android)
+        kopieren(b, ziel, z, a.android or a.nur_android)
         z.fertig()
 
         z.schritt()
@@ -467,8 +479,19 @@ def umwandeln(a, z):
             dateien = spielcode.erzeugen(entpackt, arbeit, kerne, melde)
         z.fertig()
 
-        z.schritt()
         prog = os.path.join(HIER, 'programm')
+
+        def app():
+            z.schritt()
+            import android
+            hinweis = android.bauen(os.path.join(HIER, 'zig', system.ZIG), arbeit, dateien, os.path.join(prog, 'huelle.apk'), ziel,
+                                    os.path.join(WURZEL, 'Lizenzen'), b.sprachen, kerne, z.zeige, haupt)
+            z.fertig()
+            z.melde('H', hinweis)
+        if a.nur_android:
+            app()
+            return
+        z.schritt()
         dll = os.path.join(arbeit, system.SPIELCODE)
         spielcode.uebersetzen(os.path.join(HIER, 'zig', system.ZIG), arbeit, dateien,
                               os.path.join(prog, 'tm_recomp.lib') if system.WINDOWS else None, dll, kerne, z.zeige)
@@ -487,23 +510,30 @@ def umwandeln(a, z):
         z.fertig()
 
         if a.android:                   # ein Fehler hier verdirbt nicht das Spiel fuer den PC
-            z.schritt()
-            import android
             try:
-                hinweis = android.bauen(os.path.join(HIER, 'zig', system.ZIG), arbeit, dateien, os.path.join(prog, 'huelle.apk'), ziel,
-                                        os.path.join(WURZEL, 'Lizenzen'), b.sprachen, kerne, z.zeige)
-                z.fertig()
-                z.melde('H', hinweis)
+                app()
             except Exception as e:                                  # noqa: BLE001
                 z.melde('W', '%s: %s' % (type(e).__name__, e))
     finally:
         log.close()
+
+
+def abschluss(a, z):
+    ziel = os.path.abspath(a.ziel)
     if not a.arbeit_behalten:
-        shutil.rmtree(arbeit, ignore_errors=True)
-    with open(os.path.join(ziel, MARKE), 'w') as f:
-        f.write('fertig')
+        shutil.rmtree(os.path.join(ziel, '_arbeit'), ignore_errors=True)
+        if a.nur_android:               # eine Installation im selben Ordner bleibt, wie sie ist
+            aufraeumen(ziel)
+    if not a.nur_android:
+        with open(os.path.join(ziel, MARKE), 'w') as f:
+            f.write('fertig')
     z.melde('F')
-    if not a.maschine:
+    if a.maschine:
+        return
+    if a.nur_android:
+        print(T('\nFertig nach %.1f Minuten. Die App f\u00fcr Android:\n  %s', '\nDone after %.1f minutes. The Android app:\n  %s') % (
+            (time.time() - z.start) / 60, os.path.join(ziel, APK)))
+    else:
         print(T('\nFertig nach %.1f Minuten. Zum Spielen starten:\n  %s',
                 '\nDone after %.1f minutes. To play, start:\n  %s') % (
             (time.time() - z.start) / 60, os.path.join(ziel, system.PROGRAMM)))
@@ -517,6 +547,8 @@ def main():
     ap.add_argument('--pruefen', action='store_true', help=T('nur nachsehen, ob die Quelle vollstaendig ist', 'only check whether the source is complete'))
     ap.add_argument('--android', action='store_true', help=T('dazu eine App fuer Android bauen (APK im Zielordner, nur fuer den eigenen Gebrauch)',
                                                             'also build an app for Android (APK in the destination folder, for your own use only)'))
+    ap.add_argument('--nur-android', action='store_true', help=T('nur die App fuer Android bauen, ohne das Spiel fuer den PC',
+                                                                'build only the app for Android, without the game for the PC'))
     ap.add_argument('--kerne', type=int, help=T('gleichzeitige Aufgaben (Vorgabe: nach Prozessor und Speicher)', 'parallel tasks (default: by processor and memory)'))
     ap.add_argument('--arbeit-behalten', action='store_true', help=T('Zwischendateien nicht loeschen', 'keep intermediate files'))
     ap.add_argument('--sprache', choices=sprache.SPRACHEN, help=T('Vorgabe: wie das System', 'default: same as the system'))
@@ -535,9 +567,13 @@ def main():
     if not a.quelle:
         ap.error(T('Es fehlt die Quelle: Spielordner, CD-Laufwerk oder CD-Image', 'The source is missing: game folder, CD drive or CD image'))
     a.quellen = [p for p in (a.quelle, a.zweite) if p]
-    z = (Maschine if a.maschine else Anzeige)(a.android)
+    z = (Maschine if a.maschine else Anzeige)(NUR_APP if a.nur_android else SCHRITTE if a.android else SCHRITTE[:-1])
     try:
-        (pruefen if a.pruefen else umwandeln)(a, z)
+        if a.pruefen:
+            pruefen(a, z)
+        else:
+            umwandeln(a, z)
+            abschluss(a, z)
         return 0
     except Abbruch as e:
         z.melde('A', e) if a.maschine else print('\n' + str(e))

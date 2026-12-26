@@ -262,7 +262,8 @@ python konverter/konverter.py SOURCE --zweite SOURCE --ziel FOLDER
 
 `SOURCE` may also be a folder with several images. `--zweite` (second source) is only
 needed for damaged sources, `--ziel` is the
-destination, `--pruefen` only checks, `--android` also builds the APK. `--sprache de|en|fr|it|es` works here too. On Linux
+destination, `--pruefen` only checks, `--android` also builds the
+APK, `--nur-android` builds only the APK. `--sprache de|en|fr|it|es` works here too. On Linux
 the finished installer can do this as well, for example on a computer without a desktop:
 
 ```sh

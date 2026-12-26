@@ -54,8 +54,9 @@ def symbol(ziel):
         return None
 
 
-def bauen(zig, arbeit, quellen, huelle, ziel, lizenzen, sprachen, kerne, melde):
-    """Rueckgabe: Hinweis fuer den Spieler oder ''. sprachen: Kuerzel -> Dateien (Bestand.sprachen)."""
+def bauen(zig, arbeit, quellen, huelle, ziel, lizenzen, sprachen, kerne, melde, aus=None):
+    """Aus dem Spielordner ziel die APK im Ordner aus (Vorgabe: ziel).
+    Rueckgabe: Hinweis fuer den Spieler oder ''. sprachen: Kuerzel -> Dateien (Bestand.sprachen)."""
     with zipfile.ZipFile(huelle) as z, open(os.path.join(arbeit, 'libmain.so'), 'wb') as f:
         f.write(z.read(ABI + 'libmain.so'))
     so = os.path.join(arbeit, 'libspielcode.so')
@@ -80,7 +81,7 @@ def bauen(zig, arbeit, quellen, huelle, ziel, lizenzen, sprachen, kerne, melde):
             ohne.append(reihe.pop(0))
             weg = {'assets/spiel/' + n.lower() for n in sprachen[ohne[-1]]}
             drin = {n: p for n, p in drin.items() if n.lower() not in weg}
-    os.replace(fertig, os.path.join(ziel, NAME))
+    os.replace(fertig, os.path.join(aus or ziel, NAME))
     if not ohne:
         return ''
     from konverter import SPRACHEN
