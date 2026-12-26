@@ -22,6 +22,7 @@
 #include "audio.h"
 #include "dinput_host.h"
 #include "display.h"
+#include "dx7.h"
 #include "gamepad.h"
 #include "grafik.h"
 #include "guest.h"
@@ -342,7 +343,10 @@ static int pad_buttons(uint32_t bits, int from, int to, float cx, float y, float
 
 /* ------------------------------------------------------------ Einstellungen */
 enum { K_CHOICE, K_SLIDER, K_KEY, K_ACTION };
-typedef struct { const char* label; int kind, value, max; const char* text; } row_t;
+enum { V_MODE, V_RES, V_SCALE, V_GFX, V_VSYNC, V_FPS, V_SHOW_FPS, V_SHOW_DEV, V_GAMMA, V_BRIGHT };     /* row_t.id je Seite */
+enum { SO_OUT, SO_VOL };                /* SO_VOL + 0..2 */
+enum { GA_LANG, GA_WHEEL, GA_VIB };
+typedef struct { int id; const char* label; int kind, value, max; const char* text; } row_t;
 #define ROW_MAX 12
 
 static int gamma_get(void) {                /* wie 0x4606D0: Gamma = 0,5 + Regler/10 */
@@ -365,6 +369,39 @@ static const char* rate_text(void) {
     return g_disp.fps ? t : T("Unbegrenzt", "Unlimited");
 }
 
+/* Handy: Bild in Prozent der Bildschirmgroesse rechnen, gespeichert wie sonst als
+ * Breite und Hoehe. */
+static const int k_scale[] = { 50, 75, 100 };
+#define SCALE_N ((int)(sizeof k_scale / sizeof k_scale[0]))
+
+static void screen_size(int* w, int* h) {
+    unsigned dw = 0, dh = 0;
+    if (!tm_plat_desktop(&dw, &dh, NULL) || !dw || !dh) dw = 1920, dh = 1080;
+    *w = (int)(dw > dh ? dw : dh);          /* quer */
+    *h = (int)(dw > dh ? dh : dw);
+}
+
+static int scale_index(void) {
+    int w, h, best = SCALE_N - 1;
+    screen_size(&w, &h);
+    for (int i = 0; i < SCALE_N; i++)
+        if (abs(g_disp.h - h * k_scale[i] / 100) < abs(g_disp.h - h * k_scale[best] / 100)) best = i;
+    return best;
+}
+
+static void scale_set(int i) {
+    int w, h;
+    screen_size(&w, &h);
+    g_disp.w = (w * k_scale[i] / 100 + 1) & ~1;
+    g_disp.h = (h * k_scale[i] / 100 + 1) & ~1;
+}
+
+static const char* scale_text(void) {
+    static char t[12];
+    snprintf(t, sizeof t, "%d %%", k_scale[scale_index()]);
+    return t;
+}
+
 static void gamma_set(int v) {
     G16(GAMMA_SLIDER) = (uint16_t)v;
     call0(0x004606D0u);
@@ -373,69 +410,85 @@ static void gamma_set(int v) {
 static int display_changed(void) {
     return g_disp.full != g_disp_saved.full || g_disp.w != g_disp_saved.w || g_disp.h != g_disp_saved.h ||
            g_disp.retro != g_disp_saved.retro || g_disp.vsync != g_disp_saved.vsync || g_disp.fps != g_disp_saved.fps ||
+           g_disp.show_fps != g_disp_saved.show_fps || g_disp.show_dev != g_disp_saved.show_dev || g_disp.bright != g_disp_saved.bright ||
            gamma_get() != g_gamma_saved;
 }
 
 static int rows(row_t* r) {
     int n = 0;
-#define ROW(l, k, v, m, t) (r[n].label = (l), r[n].kind = (k), r[n].value = (v), r[n].max = (m), r[n].text = (t), n++)
+#define ROW(i, l, k, v, m, t) (r[n].id = (i), r[n].label = (l), r[n].kind = (k), r[n].value = (v), r[n].max = (m), r[n].text = (t), n++)
     const char* on[2] = { T("Aus", "Off"), T("An", "On") };
+    const char* dev[3] = { on[0], T("Im Pausemen\xFC", "Paused"), T("Immer", "Always") };
+    int mobile = tm_plat_mobile();
     switch (g.tab) {
     case TAB_VIEW:
-        ROW(T("Modus", "Mode"), K_CHOICE, g_disp.full, 1,
-            g_disp.full ? T("Vollbildfenster", "Fullscreen window") : T("Fenster", "Window"));
-        ROW(T("Aufl\xF6sung", "Resolution"), K_CHOICE, tm_menu_res_find(g_disp.w, g_disp.h), tm_menu_res_count() - 1,
-            tm_menu_res_text(tm_menu_res_find(g_disp.w, g_disp.h)));
-        ROW(T("Grafik", "Graphics"), K_CHOICE, !g_disp.retro, 1, g_disp.retro ? T("Retro", "Retro") : T("Modern", "Modern"));
-        ROW("VSync", K_CHOICE, g_disp.vsync, 1, on[g_disp.vsync]);
-        ROW("FPS", K_CHOICE, rate_index(), g_rates - 1, rate_text());
-        ROW(T("Helligkeit", "Brightness"), K_SLIDER, gamma_get(), g.gamma_max, NULL);
+        if (mobile) {                       /* immer ganzer Bildschirm */
+            ROW(V_SCALE, T("Renderaufl\xF6sung", "Render resolution"), K_CHOICE, scale_index(), SCALE_N - 1, scale_text());
+        } else {
+            ROW(V_MODE, T("Modus", "Mode"), K_CHOICE, g_disp.full, 1,
+                g_disp.full ? T("Vollbildfenster", "Fullscreen window") : T("Fenster", "Window"));
+            ROW(V_RES, T("Aufl\xF6sung", "Resolution"), K_CHOICE, tm_menu_res_find(g_disp.w, g_disp.h), tm_menu_res_count() - 1,
+                tm_menu_res_text(tm_menu_res_find(g_disp.w, g_disp.h)));
+        }
+        ROW(V_GFX, T("Grafik", "Graphics"), K_CHOICE, !g_disp.retro, 1, g_disp.retro ? T("Retro", "Retro") : T("Modern", "Modern"));
+        ROW(V_VSYNC, "VSync", K_CHOICE, g_disp.vsync, 1, on[g_disp.vsync]);
+        ROW(V_FPS, "FPS", K_CHOICE, rate_index(), g_rates - 1, rate_text());
+        ROW(V_SHOW_FPS, T("FPS-Anzeige", "FPS display"), K_CHOICE, g_disp.show_fps, 1, on[g_disp.show_fps]);
+        if (mobile) ROW(V_SHOW_DEV, T("Akku-Anzeige", "Battery display"), K_CHOICE, g_disp.show_dev, 2, dev[g_disp.show_dev]);
+        if (mobile) ROW(V_BRIGHT, T("Helligkeit", "Brightness"), K_SLIDER, g_disp.bright, 10, g_disp.bright ? NULL : "Auto");
+        else ROW(V_GAMMA, T("Helligkeit", "Brightness"), K_SLIDER, gamma_get(), g.gamma_max, NULL);
         break;
     case TAB_SOUND:
-        ROW(T("Ausgabe", "Output"), K_CHOICE, g_set.hrtf, 1, g_set.hrtf ? T("Kopfh\xF6rer", "Headphones") : T("Lautsprecher", "Speakers"));
-        ROW(T("Ger\xE4usche", "Sounds"), K_SLIDER, tm_menu_volume(0), 10, NULL);
-        ROW(T("Musik", "Music"), K_SLIDER, tm_menu_volume(1), 10, NULL);
-        ROW(T("Sprachausgabe", "Voices"), K_SLIDER, tm_menu_volume(2), 10, NULL);
+        ROW(SO_OUT, T("Ausgabe", "Output"), K_CHOICE, g_set.hrtf, 1, g_set.hrtf ? T("Kopfh\xF6rer", "Headphones") : T("Lautsprecher", "Speakers"));
+        ROW(SO_VOL, T("Ger\xE4usche", "Sounds"), K_SLIDER, tm_menu_volume(0), 10, NULL);
+        ROW(SO_VOL + 1, T("Musik", "Music"), K_SLIDER, tm_menu_volume(1), 10, NULL);
+        ROW(SO_VOL + 2, T("Sprachausgabe", "Voices"), K_SLIDER, tm_menu_volume(2), 10, NULL);
         break;
     case TAB_KEYS:
         for (int i = 0; i < N_ACT; i++)
-            ROW(i == PAD_ROW_MENU && pad_shown() ? T("Men\xFC", "Menu") : T(k_act[i].de, k_act[i].en), K_KEY, 0, 0, NULL);
-        ROW(pad_shown() ? T("Controller: Vorgaben wiederherstellen", "Controller: restore defaults")
+            ROW(i, i == PAD_ROW_MENU && pad_shown() ? T("Men\xFC", "Menu") : T(k_act[i].de, k_act[i].en), K_KEY, 0, 0, NULL);
+        ROW(N_ACT, pad_shown() ? T("Controller: Vorgaben wiederherstellen", "Controller: restore defaults")
                         : T("Vorgaben wiederherstellen", "Restore defaults"), K_ACTION, 0, 0, NULL);
         break;
     default:
-        ROW(T("Sprache", "Language"), K_CHOICE, tm_lang_pos(g_set.lang), tm_lang_count() - 1, tm_lang_name(g_set.lang));
-        ROW(T("Kamera per Mausrad", "Camera by mouse wheel"), K_CHOICE, (G32(INPUT_FLAGS) >> 30) & 1, 1, on[(G32(INPUT_FLAGS) >> 30) & 1]);
-        ROW(T("Vibration", "Vibration"), K_CHOICE, tm_pad_vibration(), 1, on[tm_pad_vibration()]);
+        ROW(GA_LANG, T("Sprache", "Language"), K_CHOICE, tm_lang_pos(g_set.lang), tm_lang_count() - 1, tm_lang_name(g_set.lang));
+        if (!mobile) ROW(GA_WHEEL, T("Kamera per Mausrad", "Camera by mouse wheel"), K_CHOICE, (G32(INPUT_FLAGS) >> 30) & 1, 1, on[(G32(INPUT_FLAGS) >> 30) & 1]);
+        ROW(GA_VIB, T("Vibration", "Vibration"), K_CHOICE, tm_pad_vibration(), 1, on[tm_pad_vibration()]);
         break;
     }
     return n;
 #undef ROW
 }
 
-static void row_set(int i, int v) {
+static void row_set(int id, int v) {
     switch (g.tab) {
     case TAB_VIEW:
         g.msg = NULL;
-        if (i == 0) g_disp.full = v;
-        else if (i == 1) tm_menu_res_size(v, &g_disp.w, &g_disp.h);
-        else if (i == 2) g_disp.retro = !v;
-        else if (i == 3) g_disp.vsync = v;
-        else if (i == 4) g_disp.fps = g_rate[v];
-        else gamma_set(v);                  /* schon beim Verstellen zu sehen */
+        switch (id) {
+        case V_MODE: g_disp.full = v; break;
+        case V_RES: tm_menu_res_size(v, &g_disp.w, &g_disp.h); break;
+        case V_SCALE: scale_set(v); break;
+        case V_GFX: g_disp.retro = !v; break;
+        case V_VSYNC: g_disp.vsync = v; break;
+        case V_FPS: g_disp.fps = g_rate[v]; break;
+        case V_SHOW_FPS: g_disp.show_fps = v; break;
+        case V_SHOW_DEV: g_disp.show_dev = v; break;
+        case V_BRIGHT: tm_plat_brightness(g_disp.bright = v); break;     /* sofort zu sehen */
+        default: gamma_set(v); break;       /* schon beim Verstellen zu sehen */
+        }
         break;
     case TAB_SOUND:
-        if (i == 0) {
+        if (id == SO_OUT) {
             g_set.hrtf = v;
             tm_audio_set_hrtf(v);
         } else {
-            tm_menu_volume_set(i - 1, v);
+            tm_menu_volume_set(id - SO_VOL, v);
         }
         break;
     case TAB_GAME:
-        if (i == 0) {
+        if (id == GA_LANG) {
             if (tm_lang_switch(tm_lang_at(v))) g_set.lang = tm_lang_at(v);
-        } else if (i == 1) {
+        } else if (id == GA_WHEEL) {
             G32(INPUT_FLAGS) = (G32(INPUT_FLAGS) & ~0x40000000u) | (v ? 0x40000000u : 0);
         } else {
             tm_pad_set_vibration(v);
@@ -446,13 +499,13 @@ static void row_set(int i, int v) {
     }
 }
 
-static void row_step(const row_t* r, int i, int d) {
+static void row_step(const row_t* r, int d) {
     int v = r->value + d;
     if (r->kind == K_CHOICE) v = v < 0 ? r->max : v > r->max ? 0 : v;
     else if (r->kind == K_SLIDER) v = v < 0 ? 0 : v > r->max ? r->max : v;
     else return;
     if (v == r->value) return;
-    row_set(i, v);
+    row_set(r->id, v);
     SND_MOVE();
 }
 
@@ -482,6 +535,7 @@ static void display_save(void) {
 
 static void settings_close(void) {
     if (gamma_get() != g_gamma_saved) gamma_set(g_gamma_saved);
+    if (g_disp.bright != g_disp_saved.bright) tm_plat_brightness(g_disp_saved.bright);
     tm_menu_set_save(&g_set);
     tm_ini_save();
     go(P_ROOT, g.root_sel);
@@ -795,7 +849,7 @@ static void settings_input(const in_t* in) {
     if (g.drag) {                           /* Regler mit gedrueckter Maustaste ziehen */
         if (in->held && g.sel < n && r[g.sel].kind == K_SLIDER) {
             int v = (hit_pos(H_SLIDE + g.sel, in->x) * r[g.sel].max + 500) / 1000;
-            if (v != r[g.sel].value) row_set(g.sel, v);
+            if (v != r[g.sel].value) row_set(r[g.sel].id, v);
         } else {
             g.drag = 0;
         }
@@ -831,13 +885,13 @@ static void settings_input(const in_t* in) {
             SND_OK();
         }
     } else {
-        if (in->left) row_step(s, g.sel, -1);
-        else if (in->right) row_step(s, g.sel, 1);
-        else if (s->kind == K_CHOICE && (in->ok || (in->click && row == g.sel))) row_step(s, g.sel, o == H_DEC + g.sel && in->click ? -1 : 1);
+        if (in->left) row_step(s, -1);
+        else if (in->right) row_step(s, 1);
+        else if (s->kind == K_CHOICE && (in->ok || (in->click && row == g.sel))) row_step(s, o == H_DEC + g.sel && in->click ? -1 : 1);
         else if (in->click && o == H_SLIDE + g.sel) {
             g.drag = 1;
             int v = (hit_pos(o, in->x) * s->max + 500) / 1000;
-            if (v != s->value) row_set(g.sel, v);
+            if (v != s->value) row_set(r[g.sel].id, v);
             SND_MOVE();
         }
     }
@@ -1069,7 +1123,7 @@ static void draw_settings(void) {
         tx += w + 44;
     }
     ud_rect(x + 50, 226, 670, 1, ALPHA(C_BRASS, 0.6f));
-    float y = 247, h = keys ? 42.0f : 64.0f, fs = keys ? 29.0f : 36.0f;
+    float y = 247, h = keys ? 42.0f : n > 6 ? 57.0f : 64.0f, fs = keys ? 29.0f : 36.0f;
     for (int i = 0; i < n; i++, y += h) {
         int an = i == g.sel;
         uint32_t c = an ? C_GOLD : C_TEXT;
@@ -1091,7 +1145,7 @@ static void draw_settings(void) {
             ud_rect(vx, my - 2, w * f, 4, C_BRASS);
             gear(vx + w * f, my, 38, 1);
             snprintf(num, sizeof num, "%d", r[i].value);
-            ud_text(num, vx + vw, y, h, fs, c, UD_RIGHT, 0);
+            ud_text(r[i].text ? r[i].text : num, vx + vw, y, h, fs, c, UD_RIGHT, r[i].text ? 50.0f : 0.0f);
             hit(H_SLIDE + i, vx, y, w, h);
         } else if (r[i].kind == K_KEY) {
             uint32_t e = key_entry(i);
@@ -1251,6 +1305,7 @@ static void draw_hints(void) {
     static const uint32_t bits[2][3] = { { 0xC0, 0x10, 0x02 }, { 0x10 } };
     const uint32_t* b = bits[g.page == P_ROOT];
     int n = 0, pad = pad_shown();
+    if (!tm_keys_shown()) return;
     if (g.page == P_ROOT) {
         if (g.root != R_PAUSE) return;
         h[n][0] = "Esc", h[n++][1] = T("Weiterspielen", "Resume");
@@ -1279,6 +1334,107 @@ static void draw_hints(void) {
     }
 }
 
+/* Akku und Temperaturen (tm_plat_device), alle 2 s gelesen; NULL = keine.
+ * TM_GERAET=Prozent,laedt,Akku,CPU,GPU: feste Werte zum Testen. */
+static const tm_device* device(void) {
+    static tm_device d;
+    static DWORD read_at;
+    static int have;
+    if (!read_at || g.now - read_at >= 2000) {
+        const char* v = getenv("TM_GERAET");
+        read_at = g.now | 1;
+        have = v ? sscanf(v, "%d,%d,%d,%d,%d", &d.percent, &d.charging, &d.battery, &d.cpu, &d.gpu) == 5 : tm_plat_device(&d);
+    }
+    return have ? &d : NULL;
+}
+
+static int g_dev_drawn;                     /* steht in diesem Bild schon im Pausemenue */
+
+/* Pausemenue am Handy, oben links */
+static void draw_device(void) {
+    tm_grafik_set v;
+    tm_grafik_get(&v);
+    const tm_device* p_d = v.show_dev != TM_DEV_OFF ? device() : NULL;
+    if (!p_d) return;
+    const tm_device d = *p_d;
+    g_dev_drawn = 1;
+    char s[48];
+    float x = 72, y = 132;                 /* unter Muenzen und Aufnahme-Symbol des Spiels */
+    int p = d.percent < 0 ? 0 : d.percent > 100 ? 100 : d.percent, low = p <= 15 && !d.charging;
+    uint32_t c = low ? 0xFFE0604Cu : 0xFFE6DABDu;
+    ud_rect(x - 2, y + 7, 74, 38, 0x99000000u);
+    ud_frame(x, y + 9, 64, 34, 3, c);
+    ud_rect(x + 64, y + 18, 5, 16, c);
+    ud_rect(x + 6, y + 15, 52.0f * p / 100, 22, low ? c : d.charging ? 0xFF8FBF6Au : C_GOLD);
+    snprintf(s, sizeof s, d.charging ? T("%d %%, l\xE4" "dt", "%d %%, charging") : "%d %%", p);
+    ud_glow(s, x + 88, y, 54, 40, 0xFF000000u, UD_LEFT);
+    ud_glow(s, x + 88, y, 54, 40, 0xFF000000u, UD_LEFT);
+    ud_text(s, x + 88, y, 54, 40, c, UD_LEFT, 0);
+    y += 60;
+    const char* name[3] = { T("Akku", "Battery"), "CPU", "GPU" };
+    const int t[3] = { d.battery, d.cpu, d.gpu };
+    for (int i = 0; i < 3; i++) {
+        if (t[i] == TM_NO_TEMP) continue;
+        snprintf(s, sizeof s, "%d \xB0" "C", t[i]);
+        float w = ud_text_width(name[i], 36) + 12;
+        for (int k = 0; k < 2; k++) {
+            ud_glow(name[i], x, y, 48, 36, 0xFF000000u, UD_LEFT);
+            ud_glow(s, x + w, y, 48, 36, 0xFF000000u, UD_LEFT);
+        }
+        ud_text(name[i], x, y, 48, 36, C_GOLD, UD_LEFT, 0);
+        x += w + ud_text(s, x + w, y, 48, 36, 0xFFE6DABDu, UD_LEFT, 0) + 36;
+    }
+}
+
+/* Eine Zeile oben in der Mitte: "120 FPS  5,3 ms  27 %  Akku 29 C ...". Breite
+ * mit lauter Nullen gerechnet, damit sie beim Zaehlen nicht wackelt. */
+void tm_ui_overlay(int w, int h) {
+    int drawn = g_dev_drawn;
+    g_dev_drawn = 0;
+    if (!g_on || w <= 0 || h <= 0) return;
+    tm_grafik_set v;
+    tm_grafik_get(&v);
+    g.now = GetTickCount();
+    const tm_device* d = v.show_dev == TM_DEV_ALWAYS && !drawn ? device() : NULL;
+    if (!v.show_fps && !d) return;
+    char s[6][32];
+    int n = 0;
+    if (v.show_fps) {
+        float fps, ms;
+        tm_dx7_rate(&fps, &ms);
+        snprintf(s[n++], sizeof s[0], "%.0f FPS", fps);
+        snprintf(s[n], sizeof s[0], "%.1f ms", ms);
+        char* dot = strchr(s[n++], '.');
+        if (dot && tm_lang_current() != TM_LANG_ENG) *dot = ',';
+    }
+    if (d) {
+        const char* name[3] = { T("Akku", "Battery"), "CPU", "GPU" };
+        const int t[3] = { d->battery, d->cpu, d->gpu };
+        snprintf(s[n++], sizeof s[0], "%s %d %%", name[0], d->percent);
+        for (int i = 0; i < 3; i++)
+            if (t[i] != TM_NO_TEMP) {
+                if (i) snprintf(s[n++], sizeof s[0], "%s %d \xB0" "C", name[i], t[i]);
+                else snprintf(s[n++], sizeof s[0], "%d \xB0" "C", t[i]);
+            }
+    }
+    ud_begin_window(w, h);
+    float width[6], fs = tm_plat_mobile() ? 36.0f : 28.0f, gap = fs * 0.93f, sum = gap * (float)(n - 1);
+    for (int i = 0; i < n; i++) {
+        char z[32];
+        strcpy(z, s[i]);
+        for (char* c = z; *c; c++) if (*c >= '0' && *c <= '9') *c = '0';
+        sum += width[i] = ud_text_width(z, fs);
+    }
+    float x = (ud_width() - sum) * 0.5f;
+    ud_rect(x - 18, 8, sum + 36, fs * 1.5f, 0x8C000000u);
+    for (int i = 0; i < n; i++) {
+        int low = d && i == n - 1 - (d->battery != TM_NO_TEMP) - (d->cpu != TM_NO_TEMP) - (d->gpu != TM_NO_TEMP) && d->percent <= 15 && !d->charging;
+        ud_text(s[i], x, 8, fs * 1.43f, fs, low ? 0xFFE0604Cu : i == 0 && v.show_fps ? C_GOLD : 0xFFE6DABDu, UD_LEFT, 0);
+        x += width[i] + gap;
+    }
+    ud_end();
+}
+
 int tm_ui_active(void) { return g_on && g.root != R_NONE; }
 int tm_ui_marked(void) { return g_mark; }
 int tm_ui_is_mark(float x, float y) { return x < -30000.0f && y < -30000.0f; }
@@ -1300,6 +1456,7 @@ void tm_ui_draw(float z) {
         else if (g.page == P_SET) draw_settings();
         else draw_slots();
         draw_hints();
+        if (g.root == R_PAUSE) draw_device();
     }
     ud_end();
 }

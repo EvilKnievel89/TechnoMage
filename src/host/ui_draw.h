@@ -14,6 +14,7 @@ enum { UD_LEFT, UD_CENTER, UD_RIGHT };
 int  ud_init(const char* dir);
 
 void  ud_begin(float z);                 /* Zustand fuer ein Bild; z = Tiefe der Marke */
+void  ud_begin_window(int w, int h);    /* wie ud_begin, aber direkt ins Fenster (rgl_window) */
 void  ud_end(void);
 float ud_width(void);
 void  ud_alpha(float a);                 /* Deckkraft fuer alles Folgende */

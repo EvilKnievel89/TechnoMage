@@ -14,6 +14,9 @@ void tm_audio_config(void);
 int tm_audio_hrtf(void);
 void tm_audio_set_hrtf(int on);
 
+/* Ton anhalten, solange die App im Hintergrund ist (Android). */
+void tm_audio_pause(int on);
+
 /* OpenAL-Kontext und -Geraet schliessen (vor dem Prozessende). */
 void tm_audio_close(void);
 

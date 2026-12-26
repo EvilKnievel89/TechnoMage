@@ -360,6 +360,27 @@ static void pool_watch(void) {
     }
 }
 
+static struct { LARGE_INTEGER f, since, end; int n; double work; float fps, ms; } g_rate;
+
+static void rate_frame(LARGE_INTEGER start, LARGE_INTEGER swap, LARGE_INTEGER done) {
+    if (!g_rate.f.QuadPart) QueryPerformanceFrequency(&g_rate.f), g_rate.since = g_rate.end = start;
+    double f = (double)g_rate.f.QuadPart, t = (double)(done.QuadPart - g_rate.since.QuadPart) / f;
+    g_rate.work += (double)(swap.QuadPart - g_rate.end.QuadPart) / f;
+    g_rate.n++;
+    g_rate.end = done;
+    if (t < 0.5) return;
+    g_rate.fps = (float)(g_rate.n / t);
+    g_rate.ms = (float)(g_rate.work * 1000.0 / g_rate.n);
+    g_rate.since = done;
+    g_rate.n = 0;
+    g_rate.work = 0;
+}
+
+void tm_dx7_rate(float* fps, float* ms) {
+    *fps = g_rate.fps;
+    *ms = g_rate.ms;
+}
+
 static DWORD g_frames;              /* ausgegebene Bilder (uv_dump) */
 uint32_t tm_dx7_frame_count(void) { return g_frames; }
 
@@ -374,10 +395,13 @@ static void present(void) {
     int W, H;
     rgl_target_size(&W, &H);
     tm_display_view(vp[0], vp[1], vp[2], vp[3], W, H);
+    tm_ui_overlay(cw, ch);
     tm_glwin_swap();
     LARGE_INTEGER t_swap = perf_now();
     frame_limit();
-    if (g_pf) perf_frame(t_start, t_swap, perf_now());
+    LARGE_INTEGER t_done = perf_now();
+    rate_frame(t_start, t_swap, t_done);
+    if (g_pf) perf_frame(t_start, t_swap, t_done);
     tm_grafik_frame();
     clear_sides();
 }

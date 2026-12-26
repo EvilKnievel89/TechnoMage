@@ -85,6 +85,18 @@ int main(int argc, char** argv) {
     const char* image = "TechnoMage_entpackt.exe";
     unsigned res_w = 0, res_h = 0;
     int window = -1;                        /* -1 = aus TechnoMage.ini */
+#ifdef __ANDROID__
+    tm_android_init();
+    game = tm_android_path("Spiel");
+    char need[1200];
+    snprintf(need, sizeof need, "%s/%s", game, image);
+    if (access(need, R_OK) != 0) {
+        char t[1400];
+        snprintf(t, sizeof t, "Die Spieldateien fehlen. Kopiere den Spielordner nach\n%s", game);
+        tm_plat_warn(t);
+        return 3;
+    }
+#endif
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--spiel") && i + 1 < argc) game = argv[++i];
         else if (!strcmp(argv[i], "--image") && i + 1 < argc) image = argv[++i];
@@ -122,7 +134,7 @@ int main(int argc, char** argv) {
 
     tm_crash_lin_init();
     if (!game) game = program_dir(image);
-    char game_abs[1024];
+    char game_abs[4096];                    /* PATH_MAX, verlangt realpath */
     if (!realpath(game, game_abs) || chdir(game_abs) != 0) {
         fprintf(stderr, "[host] Spielordner %s nicht gefunden\n", game);
         return 3;

@@ -45,6 +45,19 @@ void tm_plat_wait(int64_t ticks, int64_t freq);
  * Gross-/Kleinschreibung, Schreiben in den Ordner fuer Spielstaende). */
 FILE* tm_plat_fopen(const char* path, const char* mode);
 
+/* Handy: Einstellungen ohne Fenster, Tastenhinweise nur bei Controller oder
+ * Tastatur. Linux: Testhilfe TM_HANDY=1. */
+int tm_plat_mobile(void);
+
+/* Handy: Bildschirmhelligkeit fuer dieses Programm, 1..10 = 10..100 %, 0 = die des Handys. */
+void tm_plat_brightness(int tenths);
+
+/* Akku und Temperaturen des Geraets (nur Android, sonst 0). Temperaturen in
+ * Grad Celsius, TM_NO_TEMP = nicht lesbar; cpu und gpu: heissester Fuehler. */
+#define TM_NO_TEMP (-1000)
+typedef struct tm_device_s { int percent, charging, battery, cpu, gpu; } tm_device;
+int tm_plat_device(tm_device* d);
+
 /* Anzeigesprache des Systems als Kuerzel (ISO 639, "de", "en", ...); "" = unbekannt. */
 const char* tm_plat_language(void);
 

@@ -70,6 +70,12 @@ void tm_grafik_init(void) {
     g_run.fps = ini_int("FPS", 60);
     if (g_run.fps < 0) g_run.fps = 0;
     g_run.vsync = ini_int("VSync", 0) != 0;
+    g_run.show_fps = ini_int("FPSAnzeige", 0) != 0;
+    GetPrivateProfileStringA(SEC, "AkkuAnzeige", "Pause", v, sizeof v, tm_settings_path());
+    g_run.show_dev = !_stricmp(v, "Aus") ? TM_DEV_OFF : !_stricmp(v, "Immer") ? TM_DEV_ALWAYS : TM_DEV_PAUSE;
+    g_run.bright = ini_int("Bildschirmhelligkeit", 0);
+    if (g_run.bright < 0 || g_run.bright > 10) g_run.bright = 0;
+    if (g_run.bright) tm_plat_brightness(g_run.bright);
     tm_dx7_config(g_run.fps, g_run.vsync);
     fprintf(stderr, "[grafik] FPS %d, VSync %d\n", g_run.fps, g_run.vsync);
     load_quality();
@@ -93,6 +99,9 @@ void tm_grafik_save(const tm_grafik_set* s) {
     ini_put("Grafik", s->retro ? "Retro" : "Modern");
     ini_put_int("VSync", s->vsync);
     ini_put_int("FPS", s->fps);
+    ini_put_int("FPSAnzeige", s->show_fps);
+    ini_put_int("Bildschirmhelligkeit", s->bright);
+    ini_put("AkkuAnzeige", s->show_dev == TM_DEV_OFF ? "Aus" : s->show_dev == TM_DEV_ALWAYS ? "Immer" : "Pause");
     if (old.retro && !s->retro) {               /* zurueck zu Modern: alles an */
         ini_put("Perspektive", "1");
         ini_put("RuhigeEcken", "1");
@@ -101,8 +110,8 @@ void tm_grafik_save(const tm_grafik_set* s) {
         ini_put("HUD", "Rand");
         ini_put("Sichtweite", "");
     }
-    fprintf(stderr, "[grafik] gespeichert: %s, %dx%d, %s, VSync %d, FPS %d\n", s->full ? "Vollbild" : "Fenster", s->w, s->h,
-            s->retro ? "Retro" : "Modern", s->vsync, s->fps);
+    fprintf(stderr, "[grafik] gespeichert: %s, %dx%d, %s, VSync %d, FPS %d (Anzeige %d)\n", s->full ? "Vollbild" : "Fenster", s->w, s->h,
+            s->retro ? "Retro" : "Modern", s->vsync, s->fps, s->show_fps);
     g_new = *s;
     g_pending = 1;
 }

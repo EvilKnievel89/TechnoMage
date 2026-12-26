@@ -12,9 +12,12 @@ enum { TM_KEYS_KBD, TM_KEYS_XBOX, TM_KEYS_PS };
 void tm_keys_init(const char* game_dir);
 int  tm_keys_style(void);                /* TM_KEYS_*, gilt sofort */
 
+int  tm_keys_shown(void);                /* 0 = weder Controller noch Tastatur benutzt: keine Tastenhinweise */
+
 /* Eingaben, die das Geraet bestimmen */
 void tm_keys_kbd(void);                  /* Taste oder Mausrad (dinput.c) */
 void tm_keys_message(const MSG* m);      /* Maus: Tasten und deutliche Bewegung */
+void tm_keys_touch(int on);              /* Handy: getippt (1) bzw. Taste einer Tastatur oder Maus (0) */
 void tm_keys_pad(int style);             /* Controller benutzt (gamepad.c); TM_KEYS_KBD = keiner mehr da */
 
 void tm_keys_frame(void);                /* jedes Bild: Tastenbilder der Dialoge tauschen */

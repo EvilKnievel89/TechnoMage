@@ -62,6 +62,10 @@ void tm_keys_init(const char* game_dir) {
 
 int tm_keys_style(void) { return g_style; }
 
+static int g_touch = -1;                 /* -1 = noch nichts benutzt */
+void tm_keys_touch(int on) { g_touch = on; }
+int  tm_keys_shown(void) { return g_style != TM_KEYS_KBD || g_touch == 0 || (g_touch < 0 && !tm_plat_mobile()); }
+
 static void set_style(int s) {
     static const char* const names[] = { "Tastatur", "Xbox", "PlayStation" };
     if (s == g_style) return;
@@ -154,7 +158,7 @@ void tm_keys_frame(void) {
 
 void tm_keys_dialog(uint32_t end) {
     uint32_t pic = G32(SHOWN), s = end - 0x60u;
-    if (!pic) return;
+    if (!pic || !tm_keys_shown()) return;    /* Touch: Pfeil des Spiels */
     int w = G8(pic + 9), h = G8(pic + 10);
     if (!w || !h) return;
     int x = (int16_t)G16(s + 0x10) + G16(s + 0x18) - DLG_RIGHT - w;

@@ -110,6 +110,10 @@ FILE* tm_plat_fopen(const char* path, const char* mode) {
 const char* tm_plat_data_dir(void) {
     static char dir[1024];
     if (dir[0]) return dir;
+#ifdef __ANDROID__
+    snprintf(dir, sizeof dir, "%s", tm_android_path("Daten"));
+    return dir;
+#endif
     const char* xdg = getenv("XDG_DATA_HOME");
     if (xdg && xdg[0] == '/') snprintf(dir, sizeof dir, "%s/TechnoMage", xdg);
     else snprintf(dir, sizeof dir, "%s/.local/share/TechnoMage", getenv("HOME") ? getenv("HOME") : ".");
@@ -131,9 +135,40 @@ void tm_plat_game_file(const char* game_dir, const char* name, char* out, size_t
 }
 
 /* Wie gettext: LC_ALL vor LC_MESSAGES vor LANG, etwa "fr_FR.UTF-8"; "C" und "POSIX" nennen keine Sprache. */
+int tm_plat_mobile(void) {
+#ifdef __ANDROID__
+    return 1;
+#else
+    return getenv("TM_HANDY") != NULL;
+#endif
+}
+
+void tm_plat_brightness(int tenths) {
+#ifdef __ANDROID__
+    tm_android_brightness(tenths);
+#else
+    fprintf(stderr, "[anzeige] Bildschirmhelligkeit %d (nur Handy)\n", tenths);
+#endif
+}
+
+int tm_plat_device(tm_device* d) {
+#ifdef __ANDROID__
+    return tm_android_device(d);
+#else
+    (void)d;
+    return 0;
+#endif
+}
+
 const char* tm_plat_language(void) {
     static const char* const k[] = { "LC_ALL", "LC_MESSAGES", "LANG" };
     static char v[3];
+#ifdef __ANDROID__
+    SDL_Locale* l = SDL_GetPreferredLocales();
+    if (l && l->language && strlen(l->language) == 2) memcpy(v, l->language, 3);
+    SDL_free(l);
+    return v;
+#endif
     for (int i = 0; i < 3; i++) {
         const char* e = getenv(k[i]);
         if (!e || !*e) continue;

@@ -14,6 +14,10 @@
  * Gezeichnet wird in ein Framebuffer-Objekt in Spielaufloesung (Back Buffer);
  * rgl_present skaliert es seitenrichtig ins Fenster und wendet die
  * Gamma-Tabelle an. OpenGL-Typen und -Konstanten aus Khronos glcorearb.h.
+ * Derselbe Kern laeuft auch auf OpenGL ES 3.0 (Android, Kleinrechner): g_es,
+ * erkannt an GL_VERSION. Unterschiede: Kopf der Shader, glClearDepthf statt
+ * glClearDepth, kein GL_BGRA (die Bytes gehen als RGBA hinein, die Textur
+ * vertauscht beim Lesen), glReadPixels nur in RGBA, Punktgroesse im Shader.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,7 +26,7 @@
 #include "rgl.h"
 
 #define GLFUNCS(X) \
-    X(PFNGLCLEARPROC, glClear) X(PFNGLCLEARCOLORPROC, glClearColor) X(PFNGLCLEARDEPTHPROC, glClearDepth) \
+    X(PFNGLCLEARPROC, glClear) X(PFNGLCLEARCOLORPROC, glClearColor) \
     X(PFNGLVIEWPORTPROC, glViewport) X(PFNGLSCISSORPROC, glScissor) X(PFNGLENABLEPROC, glEnable) \
     X(PFNGLDISABLEPROC, glDisable) X(PFNGLBLENDFUNCPROC, glBlendFunc) X(PFNGLDEPTHFUNCPROC, glDepthFunc) \
     X(PFNGLDEPTHMASKPROC, glDepthMask) X(PFNGLDRAWARRAYSPROC, glDrawArrays) X(PFNGLTEXIMAGE2DPROC, glTexImage2D) \
@@ -52,15 +56,19 @@
 #define DECL(t, n) static t p_##n;
 GLFUNCS(DECL)
 #undef DECL
+/* Nur eine von beiden gibt es sicher: glClearDepth fehlt in OpenGL ES. */
+static PFNGLCLEARDEPTHPROC p_glClearDepth;
+static PFNGLCLEARDEPTHFPROC p_glClearDepthf;
+static int g_es;                /* OpenGL ES 3 */
 
 static int g_ready;
 static GLuint g_prog, g_pprog, g_vao, g_pvao, g_vbo, g_cbo, g_fbo, g_color, g_depth, g_blit_tex, g_lut;
 static int g_w, g_h;
+static int g_win_w, g_win_h;             /* rgl_window */
 static struct { GLint size, tex, hastex, c, a, tf, atest, aref; } u;
 static struct { GLint src, lut, gamma, scale; } up;
 
 static const char* k_vs =
-    "#version 330 core\n"
     "layout(location=0) in vec4 a_pos;\n"
     "layout(location=1) in vec4 a_col;\n"
     "layout(location=2) in vec2 a_uv;\n"
@@ -73,13 +81,13 @@ static const char* k_vs =
     "  float w = a_pos.w > 0.0 ? 1.0 / a_pos.w : 1.0;\n"
     "  vec2 n = vec2((a_pos.x + 0.5) * 2.0 / u_size.x - 1.0, (a_pos.y + 0.5) * 2.0 / u_size.y - 1.0);\n"
     "  gl_Position = vec4(n * w, (a_pos.z * 2.0 - 1.0) * w, w);\n"
+    "  PUNKT\n"
     "  v_col = a_col.bgra;\n"   /* D3DCOLOR 0xAARRGGBB liegt als B,G,R,A im Speicher */
     "  v_uv = a_uv;\n"
     "  v_clamp = a_clamp;\n"
     "}\n";
 
 static const char* k_fs =
-    "#version 330 core\n"
     "in vec4 v_col;\n"
     "in vec2 v_uv;\n"
     "flat in vec4 v_clamp;\n"
@@ -124,7 +132,6 @@ static const char* k_fs =
 
 /* Bildausgabe: Zielbild mit Gamma-Tabelle (256x1, je Kanal) */
 static const char* k_pvs =
-    "#version 330 core\n"
     "out vec2 v_uv;\n"
     "void main() {\n"
     "  vec2 p = vec2((gl_VertexID & 1) != 0 ? 1.0 : -1.0, (gl_VertexID & 2) != 0 ? 1.0 : -1.0);\n"
@@ -133,7 +140,6 @@ static const char* k_pvs =
     "}\n";
 
 static const char* k_pfs =
-    "#version 330 core\n"
     "in vec2 v_uv;\n"
     "out vec4 o;\n"
     "uniform sampler2D u_src;\n"
@@ -158,10 +164,17 @@ static const char* k_pfs =
     "  o = vec4(c, 1.0);\n"
     "}\n";
 
+/* In OpenGL ES ist die Punktgroesse ohne Zuweisung unbestimmt, im Kern-Profil
+ * gilt glPointSize (1). */
+static const char* k_head = "#version 330 core\n#define PUNKT\n";
+static const char* k_head_es = "#version 300 es\n#define PUNKT gl_PointSize = 1.0;\n"
+                               "precision highp float;\nprecision highp int;\nprecision highp sampler2D;\n";
+
 static GLuint shader(GLenum type, const char* src) {
     GLuint s = p_glCreateShader(type);
     GLint ok = 0;
-    p_glShaderSource(s, 1, &src, NULL);
+    const char* part[2] = { g_es ? k_head_es : k_head, src };
+    p_glShaderSource(s, 2, part, NULL);
     p_glCompileShader(s);
     p_glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
     if (!ok) {
@@ -194,6 +207,11 @@ int rgl_init(rgl_getproc_t gp) {
     GLFUNCS(LOAD)
 #undef LOAD
     if (missing) return 0;
+    const char* ver = (const char*)p_glGetString(GL_VERSION);
+    g_es = ver && !strncmp(ver, "OpenGL ES", 9);
+    if (g_es) p_glClearDepthf = (PFNGLCLEARDEPTHFPROC)gp("glClearDepthf");
+    else p_glClearDepth = (PFNGLCLEARDEPTHPROC)gp("glClearDepth");
+    if (!p_glClearDepth && !p_glClearDepthf) { fprintf(stderr, "[gl] glClearDepth fehlt\n"); return 0; }
     fprintf(stderr, "[gl] %s / %s / %s\n", (const char*)p_glGetString(GL_VENDOR), (const char*)p_glGetString(GL_RENDERER),
             (const char*)p_glGetString(GL_VERSION));
     g_prog = program(k_vs, k_fs);
@@ -250,7 +268,7 @@ int rgl_target(int w, int h) {
     g_h = h;
     p_glGenTextures(1, &g_color);
     p_glBindTexture(GL_TEXTURE_2D, g_color);
-    p_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_BGRA, GL_UNSIGNED_BYTE, NULL);
+    p_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, g_es ? GL_RGBA : GL_BGRA, GL_UNSIGNED_BYTE, NULL);
     p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -268,7 +286,10 @@ int rgl_target(int w, int h) {
     return st == GL_FRAMEBUFFER_COMPLETE;
 }
 
-void rgl_target_size(int* w, int* h) { *w = g_w; *h = g_h; }
+void rgl_target_size(int* w, int* h) {
+    *w = g_win_w > 0 ? g_win_w : g_w;
+    *h = g_win_w > 0 ? g_win_h : g_h;
+}
 
 unsigned rgl_tex_new(void) {
     GLuint t = 0;
@@ -279,6 +300,10 @@ unsigned rgl_tex_new(void) {
     p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    if (g_es) {                                     /* Daten sind BGRA, siehe rgl_tex_upload */
+        p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_BLUE);
+        p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_RED);
+    }
     return t;
 }
 
@@ -290,7 +315,7 @@ void rgl_tex_free(unsigned t) {
 void rgl_tex_upload(unsigned t, int w, int h, const uint32_t* bgra) {
     if (!g_ready || !t) return;
     p_glBindTexture(GL_TEXTURE_2D, t);
-    p_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_BGRA, GL_UNSIGNED_BYTE, bgra);
+    p_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, g_es ? GL_RGBA : GL_BGRA, GL_UNSIGNED_BYTE, bgra);
 }
 
 static const GLenum k_prim[] = { GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN };
@@ -298,7 +323,19 @@ static const GLenum k_cmp[] = { GL_ALWAYS, GL_NEVER, GL_LESS, GL_EQUAL, GL_LEQUA
 static const GLenum k_bf[] = { GL_ZERO, GL_ONE, GL_SRC_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA,
                                GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_DST_COLOR, GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA_SATURATE };
 
+void rgl_window(int w, int h) {
+    g_win_w = w;
+    g_win_h = h;
+    /* Alpha des Fensters bleibt 1, siehe rgl_present */
+    p_glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, w > 0 ? GL_FALSE : GL_TRUE);
+}
+
 static void bind_target(void) {
+    if (g_win_w > 0) {
+        p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        p_glViewport(0, 0, g_win_w, g_win_h);
+        return;
+    }
     p_glBindFramebuffer(GL_FRAMEBUFFER, g_fbo);
     p_glViewport(0, 0, g_w, g_h);
 }
@@ -311,7 +348,7 @@ void rgl_draw_clamp(int prim, const rgl_vertex* v, int n, const rgl_state* s, co
     if (!g_ready || !g_fbo || n <= 0 || prim < 0 || prim > RGL_TRIANGLE_FAN) return;
     bind_target();
     p_glUseProgram(g_prog);
-    p_glUniform2f(u.size, (float)g_w, (float)g_h);
+    p_glUniform2f(u.size, (float)(g_win_w > 0 ? g_win_w : g_w), (float)(g_win_w > 0 ? g_win_h : g_h));
     p_glActiveTexture(GL_TEXTURE0);
     p_glUniform1i(u.tex, 0);
     if (s->tex) {
@@ -370,7 +407,8 @@ void rgl_clear(int x0, int y0, int x1, int y1, int color, int depth, uint32_t ar
     }
     if (depth) {
         p_glDepthMask(GL_TRUE);
-        p_glClearDepth(z);
+        if (g_es) p_glClearDepthf(z);
+        else p_glClearDepth(z);
         m |= GL_DEPTH_BUFFER_BIT;
     }
     p_glClear(m);
@@ -405,7 +443,10 @@ void rgl_read(uint32_t* out, int pitch_px) {
     uint32_t* tmp = malloc((size_t)g_w * g_h * 4);
     if (!tmp) return;
     p_glBindFramebuffer(GL_FRAMEBUFFER, g_fbo);
-    p_glReadPixels(0, 0, g_w, g_h, GL_BGRA, GL_UNSIGNED_BYTE, tmp);
+    p_glReadPixels(0, 0, g_w, g_h, g_es ? GL_RGBA : GL_BGRA, GL_UNSIGNED_BYTE, tmp);
+    if (g_es)
+        for (size_t i = 0, n = (size_t)g_w * g_h; i < n; i++)
+            tmp[i] = (tmp[i] & 0xFF00FF00u) | (tmp[i] >> 16 & 0xFFu) | (tmp[i] & 0xFFu) << 16;
     for (int y = 0; y < g_h; y++)
         memcpy(out + (size_t)y * pitch_px, tmp + (size_t)y * g_w, (size_t)g_w * 4);
     free(tmp);
@@ -414,6 +455,14 @@ void rgl_read(uint32_t* out, int pitch_px) {
 void rgl_read_window(unsigned char* rgb, int w, int h) {
     if (!g_ready) return;
     p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (g_es) {
+        unsigned char* q = malloc((size_t)w * h * 4);
+        if (!q) return;
+        p_glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, q);
+        for (size_t i = 0, n = (size_t)w * h; i < n; i++) memcpy(rgb + i * 3, q + i * 4, 3);
+        free(q);
+        return;
+    }
     p_glPixelStorei(GL_PACK_ALIGNMENT, 1);
     p_glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, rgb);
     p_glPixelStorei(GL_PACK_ALIGNMENT, 4);

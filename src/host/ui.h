@@ -27,4 +27,7 @@ int  tm_ui_marked(void);
 int  tm_ui_is_mark(float x, float y);
 void tm_ui_draw(float z);
 
+/* Bildrate und (Android) Akku ueber dem fertigen Bild, Fenster w x h (dx7.c) */
+void tm_ui_overlay(int w, int h);
+
 #endif

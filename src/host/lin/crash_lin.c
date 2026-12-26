@@ -11,7 +11,9 @@
  * Spielfunktion in Locals; die globalen sind der Stand beim letzten Aufruf.
  */
 #define _GNU_SOURCE
+#ifndef __ANDROID__
 #include <execinfo.h>
+#endif
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
@@ -48,9 +50,13 @@ static void report(FILE* f, int sig, const siginfo_t* si) {
     }
     fprintf(f, "\nAufrufkette (Host):\n");
     fflush(f);
+#ifdef __ANDROID__
+    tm_android_backtrace(f);
+#else
     void* bt[40];
     int n = backtrace(bt, 40);
     backtrace_symbols_fd(bt, n, fileno(f));
+#endif
 }
 
 static void on_crash(int sig, siginfo_t* si, void* uc) {

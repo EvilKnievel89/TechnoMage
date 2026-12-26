@@ -7,10 +7,14 @@
  *            Verbesserungen von tm_recomp
  *   Modern - gewaehlte Aufloesung und alle Verbesserungen; einzelne lassen sich
  *            in TechnoMage.ini abschalten */
+enum { TM_DEV_OFF, TM_DEV_PAUSE, TM_DEV_ALWAYS };
 typedef struct {
     int full;                   /* 1 = Vollbildfenster, 0 = Fenster */
     int w, h;                   /* Aufloesung; bei Retro nur die Groesse des Fensters */
     int retro, vsync, fps;      /* fps 0 = ohne Grenze */
+    int show_fps;               /* Bildrate im Bild anzeigen */
+    int show_dev;               /* Akku und Temperaturen (nur Android): TM_DEV_* */
+    int bright;                 /* Bildschirmhelligkeit in Zehnteln (nur Android), 0 = wie das Handy */
 } tm_grafik_set;
 
 /* Liest [Anzeige] Grafik, FPS, VSync und die Verbesserungen. Nach

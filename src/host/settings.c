@@ -183,7 +183,7 @@ static void load_game_values(const char* path) {
     if (get_int("Lautstaerke", "Sprache", &v, path)) G32(VOL_SPC) = (uint32_t)(v < 0 ? 0 : v > 127 ? 127 : v);
     char b[96];
     GetPrivateProfileStringA("Anzeige", "Gamma", "", b, sizeof b, path);
-    if (b[0]) {
+    if (b[0] && !tm_plat_mobile()) {        /* Handy: der Regler stellt den Bildschirm */
         float g = (float)strtod(b, NULL);
         if (g > 0.0f) { uint32_t gb; memcpy(&gb, &g, 4); G32(GAMMA) = gb; }
     }
@@ -253,6 +253,12 @@ static void write_template(FILE* f) {
           "Grafik=Modern\n"
           "; Bildrate begrenzen, 0 = keine Begrenzung (ueber 240 laeuft das Spiel zu schnell)\n"
           "FPS=60\n"
+          "; Bildrate und Rechenzeit je Bild oben in der Mitte anzeigen: 1 an, 0 aus\n"
+          "FPSAnzeige=0\n"
+          "; Nur Android: Akku und Temperaturen anzeigen: Aus, Pause (nur im Pausemenue) oder Immer\n"
+          "AkkuAnzeige=Pause\n"
+          "; Nur Android: Helligkeit des Bildschirms, solange das Spiel vorne ist: 1..10 = 10..100 %, 0 = wie das Handy (Gamma bleibt dort bei 1)\n"
+          "Bildschirmhelligkeit=0\n"
           "; Vertikale Synchronisation: 1 an, 0 aus\n"
           "VSync=0\n"
           "; Sichtweite, Perspektive, RuhigeEcken, Kachelkanten und HUD gelten nur bei Grafik=Modern.\n"

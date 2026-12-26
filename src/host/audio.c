@@ -937,6 +937,12 @@ void tm_audio_close(void) {
     fprintf(stderr, "[ton] OpenAL geschlossen\n");
 }
 
+void tm_audio_pause(int on) {
+    if (!g_dev || !alcIsExtensionPresent(g_dev, "ALC_SOFT_pause_device")) return;
+    LPALCDEVICEPAUSESOFT f = (LPALCDEVICEPAUSESOFT)alcGetProcAddress(g_dev, on ? "alcDevicePauseSOFT" : "alcDeviceResumeSOFT");
+    if (f) f(g_dev);
+}
+
 int tm_audio_hrtf(void) {
     ALCint on = 0;
     if (g_dev) alcGetIntegerv(g_dev, ALC_HRTF_SOFT, 1, &on);

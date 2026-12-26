@@ -114,6 +114,10 @@ void tm_plat_game_file(const char* game_dir, const char* name, char* out, size_t
     snprintf(out, n, "%s\\%s", game_dir, name);
 }
 
+int tm_plat_mobile(void) { return 0; }
+void tm_plat_brightness(int tenths) { (void)tenths; }
+int tm_plat_device(tm_device* d) { (void)d; return 0; }
+
 const char* tm_plat_language(void) {
     static char v[9];
     if (!GetLocaleInfoA(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), LOCALE_SISO639LANGNAME, v, sizeof v)) v[0] = 0;

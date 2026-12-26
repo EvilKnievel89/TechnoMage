@@ -23,6 +23,7 @@
 #include <SDL.h>
 #include "win32hle.h"
 #include "lin.h"
+#include "tasten.h"
 #include "keynames_de.h"
 
 #ifndef DIK_OEM_102
@@ -80,6 +81,7 @@ static const keymap_t k_keys[] = {
     { SDL_SCANCODE_INSERT, DIK_INSERT, VK_INSERT }, { SDL_SCANCODE_DELETE, DIK_DELETE, VK_DELETE },
     { SDL_SCANCODE_LGUI, DIK_LWIN, VK_LWIN }, { SDL_SCANCODE_RGUI, DIK_RWIN, VK_RWIN },
     { SDL_SCANCODE_APPLICATION, DIK_APPS, VK_APPS },
+    { SDL_SCANCODE_AC_BACK, DIK_ESCAPE, VK_ESCAPE },     /* Android: Zurueck */
 };
 #define N_KEYS ((int)(sizeof k_keys / sizeof k_keys[0]))
 
@@ -116,6 +118,7 @@ static void key_event(const SDL_KeyboardEvent* e) {
                      (int)e->keysym.scancode, e->type == SDL_KEYDOWN ? "unten" : "oben", e->repeat ? " (Wiederholung)" : "");
     if (!hwnd || !k) return;
     int down = e->type == SDL_KEYDOWN;
+    if (down && k->sc != SDL_SCANCODE_AC_BACK) tm_keys_touch(0);
     unsigned vk = vk_of(k);
     hle_input_key_state(vk, down);
     if (k->sc == SDL_SCANCODE_LSHIFT || k->sc == SDL_SCANCODE_RSHIFT) hle_input_key_state(k->sc == SDL_SCANCODE_LSHIFT ? VK_LSHIFT : VK_RSHIFT, down);
@@ -168,6 +171,50 @@ static void button_event(const SDL_MouseButtonEvent* e) {
     mouse_post(msg, e->x, e->y, mk_state());
 }
 
+/* Tippen auf den Bildschirm (Android): SDL macht daraus linke Maustaste, aber
+ * Bewegung, Druecken und Loslassen kommen oft im selben Bild; das Spiel fragt
+ * den Zustand je Bild ab und sieht dann keinen Klick. Daher erst den Zeiger
+ * setzen, spaeter druecken und lange genug halten. */
+#define TAP_DELAY 40u                   /* ms: mindestens zwei Bilder bei 60 Hz */
+#define TAP_HOLD  60u
+static struct { int state, x, y, up_x, up_y; uint32_t down, up; } g_tap;   /* state 1: Druecken steht aus, 2: gedrueckt, 3: Loslassen steht aus */
+
+static void tap_tick(void) {
+    uint32_t now = SDL_GetTicks();
+    if (g_tap.down && (int32_t)(now - g_tap.down) >= 0) {
+        hle_input_key_state(VK_LBUTTON, 1);
+        mouse_post(WM_LBUTTONDOWN, g_tap.x, g_tap.y, MK_LBUTTON);
+        g_tap.down = 0;
+        if (g_tap.state == 1) g_tap.state = 2;
+        g_tap.up = now + TAP_HOLD;
+        return;
+    }
+    if (g_tap.state == 3 && !g_tap.down && (int32_t)(now - g_tap.up) >= 0) {
+        hle_input_key_state(VK_LBUTTON, 0);
+        mouse_post(WM_LBUTTONUP, g_tap.up_x, g_tap.up_y, 0);
+        g_tap.state = 0;
+    }
+}
+
+static void tap_event(const SDL_MouseButtonEvent* e) {
+    if (e->button != SDL_BUTTON_LEFT) return;
+    if (e->type == SDL_MOUSEBUTTONDOWN) {
+        if (g_tap.state >= 2) {                 /* voriges Tippen noch nicht zu Ende: jetzt beenden */
+            hle_input_key_state(VK_LBUTTON, 0);
+            mouse_post(WM_LBUTTONUP, g_tap.x, g_tap.y, 0);
+        }
+        mouse_post(WM_MOUSEMOVE, e->x, e->y, 0);
+        g_tap.state = 1;
+        g_tap.x = e->x;
+        g_tap.y = e->y;
+        g_tap.down = (SDL_GetTicks() + TAP_DELAY) | 1u;
+    } else if (g_tap.state) {
+        g_tap.state = 3;
+        g_tap.up_x = e->x;
+        g_tap.up_y = e->y;
+    }
+}
+
 /* WM_MOUSEWHEEL: Drehung in HIWORD(wParam), WHEEL_DELTA (120) je Raste. */
 static void wheel_event(const SDL_MouseWheelEvent* e) {
     int y = e->direction == SDL_MOUSEWHEEL_FLIPPED ? -e->y : e->y;
@@ -191,14 +238,18 @@ static void on_event(const SDL_Event* e) {
     switch (e->type) {
     case SDL_KEYDOWN: case SDL_KEYUP: key_event(&e->key); break;
     case SDL_MOUSEMOTION: mouse_post(WM_MOUSEMOVE, e->motion.x, e->motion.y, mk_state()); break;
-    case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: button_event(&e->button); break;
+    case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP:
+        tm_keys_touch(e->button.which == SDL_TOUCH_MOUSEID);
+        if (e->button.which == SDL_TOUCH_MOUSEID) tap_event(&e->button);
+        else button_event(&e->button);
+        break;
     case SDL_MOUSEWHEEL: wheel_event(&e->wheel); break;
     default: break;
     }
     cursor_sync();
 }
 
-void tm_input_lin_init(void) { tm_sdl_input = on_event; }
+void tm_input_lin_init(void) { tm_sdl_input = on_event; tm_sdl_tick = tap_tick; }
 
 /* ------------------------------------------------------------ fuer dinput.c */
 UINT WINAPI MapVirtualKeyA(UINT code, UINT type) {

@@ -31,6 +31,7 @@ uint32_t tm_sdl_hwnd(void) { return g_hwnd; }
 int tm_sdl_focused(void) { return g_focus; }
 
 void (*tm_sdl_input)(const SDL_Event* e);
+void (*tm_sdl_tick)(void);
 
 void tm_sdl_pump(void) {
     static unsigned n;
@@ -54,6 +55,7 @@ void tm_sdl_pump(void) {
         }
         if (tm_sdl_input) tm_sdl_input(&e);
     }
+    if (tm_sdl_tick) tm_sdl_tick();
 }
 
 int tm_glwin_ours(uint32_t h) { return h && hle_is_window(h); }
@@ -78,26 +80,38 @@ void tm_glwin_window(uint32_t h) {
 int tm_sdl_cursor = -1;
 void tm_glwin_cursor(int show) { tm_sdl_cursor = show; }
 
+/* Fenster und Kontext; das Fenster muss schon passend zur Art des Kontexts
+ * angelegt werden, darum bei jedem Versuch beides. */
+static int open_gl(int es, int w, int ht, Uint32 fl) {
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, es ? 0 : 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, es ? SDL_GL_CONTEXT_PROFILE_ES : SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    g_win = SDL_CreateWindow("TechnoMage", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, ht, fl);
+    if (g_win) g_gl = SDL_GL_CreateContext(g_win);
+    if (g_gl && SDL_GL_MakeCurrent(g_win, g_gl) == 0) return 1;
+    fprintf(stderr, "[gl] Kein Kontext mit OpenGL %s: %s\n", es ? "ES 3.0" : "3.3 core", SDL_GetError());
+    if (g_gl) SDL_GL_DeleteContext(g_gl);
+    if (g_win) SDL_DestroyWindow(g_win);
+    g_gl = NULL;
+    g_win = NULL;
+    return 0;
+}
+
 int tm_glwin_create(uint32_t h) {
     if (g_gl) return g_hwnd == h;
     int w = 640, ht = 480;
     tm_display_output(&w, &ht);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     Uint32 fl = SDL_WINDOW_OPENGL | SDL_WINDOW_ALLOW_HIGHDPI | (g_full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-    g_win = SDL_CreateWindow("TechnoMage", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, ht, fl);
-    if (!g_win) {
-        fprintf(stderr, "[gl] SDL_CreateWindow: %s\n", SDL_GetError());
-        return 0;
-    }
-    g_gl = SDL_GL_CreateContext(g_win);
-    if (!g_gl || SDL_GL_MakeCurrent(g_win, g_gl)) {
-        fprintf(stderr, "[gl] Kein OpenGL-3.3-core-Kontext: %s\n", SDL_GetError());
-        g_gl = NULL;
-        return 0;
-    }
+    /* OpenGL 3.3, sonst OpenGL ES 3.0 (Kleinrechner; Android hat nur das).
+     * TM_GLES=1: gleich OpenGL ES (Test). */
+#ifdef __ANDROID__
+    int es = 1;
+#else
+    const char* t = getenv("TM_GLES");
+    int es = t && *t == '1';
+#endif
+    if ((es || !open_gl(0, w, ht, fl)) && !open_gl(1, w, ht, fl)) return 0;
     g_hwnd = h;
     hle_set_pump_hook(tm_sdl_pump);
     SDL_ShowWindow(g_win);

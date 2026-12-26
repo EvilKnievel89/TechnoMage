@@ -16,6 +16,9 @@ void     tm_dx7_config(int fps, int vsync);           /* auch im laufenden Spiel
  * Vollbild, Groesse von Zielbild und Surfaces der Bildausgabe */
 void     tm_dx7_window(int full, int w, int h);
 void     tm_dx7_resize(unsigned w, unsigned h);
+/* Letzte halbe Sekunde: Bilder je Sekunde und mittlere Rechenzeit je Bild (ms,
+ * Spiel und Ausgabe, ohne das Warten der Bildratenbegrenzung) */
+void     tm_dx7_rate(float* fps, float* ms);
 extern int tm_dx7_pixels;              /* 1 = Bildpunkte beim Vergroessern scharf (Retro) */
 extern int tm_dx7_tile_clamp;          /* [Anzeige] Kachelkanten (Vorgabe 1) */
 extern int tm_dx7_tex_filter;          /* [Anzeige] Texturfilter: 1 wie das Spiel, 0 Punkt (Vorgabe 1) */

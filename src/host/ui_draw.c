@@ -43,8 +43,12 @@ static rgl_vertex g_v[VMAX];
 static int g_n;
 static unsigned g_cur;
 
+static int g_window;                     /* ud_begin_window */
+
 static void flush(void) {
     if (!g_n) return;
+    if (g_window)                        /* im Fenster zaehlt y von unten */
+        for (int i = 0; i < g_n; i++) g_v[i].y = (float)g_H - 1.0f - g_v[i].y;
     rgl_state s;
     memset(&s, 0, sizeof s);
     s.tex = g_cur;
@@ -52,7 +56,7 @@ static void flush(void) {
     s.cop = s.aop = g_cur ? RGL_OP_MODULATE : RGL_OP_ARG2;
     s.carg1 = s.aarg1 = RGL_ARG_TEXTURE;
     s.carg2 = s.aarg2 = RGL_ARG_DIFFUSE;
-    s.zenable = 1;                       /* Mauszeiger u. a. liegen schon davor */
+    s.zenable = !g_window;               /* Mauszeiger u. a. liegen schon davor */
     s.zfunc = RGL_CMP_LEQUAL;
     s.blend = 1;
     s.src = RGL_BF_SRCALPHA;
@@ -215,7 +219,17 @@ void ud_begin(float z) {
     g_cur = 0;
 }
 
-void ud_end(void) { flush(); }
+void ud_begin_window(int w, int h) {
+    rgl_window(w, h);
+    ud_begin(0.0f);
+    g_window = 1;
+}
+
+void ud_end(void) {
+    flush();
+    if (g_window) rgl_window(0, 0);
+    g_window = 0;
+}
 
 float ud_width(void) {
     if (!g_H) rgl_target_size(&g_W, &g_H);

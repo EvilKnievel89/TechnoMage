@@ -42,6 +42,9 @@ int  rgl_init(rgl_getproc_t gp);              /* Kontext muss aktiv sein; 0 = Fe
 int  rgl_ready(void);
 int  rgl_target(int w, int h);                /* Zielbild (Back Buffer) anlegen/aendern */
 void rgl_target_size(int* w, int* h);
+/* w > 0: rgl_draw zeichnet ab jetzt direkt ins Fenster (nach rgl_present, y von
+ * unten), rgl_target_size meldet dessen Groesse; 0 = zurueck zum Zielbild. */
+void rgl_window(int w, int h);
 unsigned rgl_tex_new(void);
 void rgl_tex_free(unsigned t);
 void rgl_tex_upload(unsigned t, int w, int h, const uint32_t* bgra);   /* 0xAARRGGBB je Punkt */
