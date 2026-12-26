@@ -117,6 +117,9 @@ Dort stehen auch Fenster oder Vollbild, Auflösung, VSync, Bildrate und Helligke
 „FPS-Anzeige“ blendet oben die Bilder pro Sekunde und die Rechenzeit je Bild ein.
 Hinter dem Hauptmenü fährt die Kamera durch Dreamertown. Mit „Menühintergrund“ stellst
 du auf ein festes Bild um; auf dem Handy ist das Bild die Vorgabe, dort hat es weniger zu rechnen.
+Vor dem gewählten Eintrag dreht sich der Dolch aus dem alten Hauptmenü. Soll sein Stahl so
+dunkel sein wie damals, ändere in der `TechnoMage.ini` bei den Spielständen `MenueDolch=Hell`
+in `MenueDolch=Original`.
 
 ![Einstellungen: Seite „Anzeige“](doku/bilder/einstellungen-anzeige.jpg)
 

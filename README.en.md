@@ -118,6 +118,9 @@ The same page has window or fullscreen, resolution, VSync, frame rate and bright
 “FPS display” shows frames per second and the time needed per frame at the top.
 Behind the main menu the camera travels through Dreamertown. “Menu background” switches to
 a still picture; on the phone the picture is the default, it is less work for the device.
+The dagger from the old main menu turns in front of the selected entry. If you want its
+steel as dark as it was then, change `MenueDolch=Hell` to `MenueDolch=Original` in
+`TechnoMage.ini`, next to the saves.
 
 ![Settings: the “Display” page](doku/bilder/einstellungen-anzeige.en.jpg)
 
