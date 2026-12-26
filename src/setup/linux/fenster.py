@@ -5,7 +5,7 @@ und Pillow. Beides und Python liegen dem Installer bei; start.sh packt sie aus
 und ruft dieses Programm auf. Die Arbeit macht der Konverter
 (konverter/konverter.py --maschine), der gepackt an der Installer-Datei haengt.
 
-TechnoMage-Installer-Linux-AMD64.run [--quelle PFAD] [--zweite PFAD] [--ziel ORDNER] [--los]
+TechnoMage-Installer-Linux-AMD64.run [--quelle PFAD] [--zweite PFAD] [--ziel ORDNER] [--android] [--los]
                                      [--ohne-verknuepfungen] [--sprache de|en|fr|it|es]
 TechnoMage-Installer-Linux-AMD64.run --konsole QUELLE [Optionen von konverter.py]
 """
@@ -611,10 +611,11 @@ def verknuepfen(ziel, desktop, menue):
 
 SCHRITT = (('Spieldateien kopieren', 'Copying game files'), ('Men\u00fcbilder und Schriften erzeugen', 'Creating menu images and fonts'),
            ('Spielcode \u00fcbersetzen', 'Translating the game code'), ('Programm bauen', 'Building the program'),
-           ('Spiel zusammenstellen', 'Assembling the game'))
+           ('Spiel zusammenstellen', 'Assembling the game'),
+           ('App f\u00fcr Android bauen', 'Building the Android app'))              # nur mit self.android
 S_WAHL, S_LAUF, S_FERTIG, S_FEHLER, S_DATEI = range(5)
-(K_KEINER, K_IMAGE, K_ORDNER, K_IMAGE2, K_ORDNER2, K_ZIEL, K_DESKTOP, K_START, K_LOS, K_ENDE, K_ABBRUCH, K_JA, K_NEIN,
- K_SPIELEN, K_OEFFNEN, K_ZURUECK, K_KLEIN, K_ZU, K_HEIM, K_HOCH, K_WAEHLEN, K_D_ZURUECK) = range(22)
+(K_KEINER, K_IMAGE, K_ORDNER, K_IMAGE2, K_ORDNER2, K_ZIEL, K_DESKTOP, K_START, K_ANDROID, K_LOS, K_ENDE, K_ABBRUCH, K_JA, K_NEIN,
+ K_SPIELEN, K_OEFFNEN, K_ZURUECK, K_KLEIN, K_ZU, K_HEIM, K_HOCH, K_WAEHLEN, K_D_ZURUECK) = range(23)
 K_MEDIUM, K_ZEILE = 100, 200                # je Eintrag eine Nummer
 PX, PW = 1078, 770                          # Tafel wie in den Einstellungen des Spiels
 ZEILEN = 10                                 # der Dateiauswahl
@@ -628,11 +629,13 @@ class Installer:
         self.seite = S_WAHL
         self.felder, self.maus, self.fokus, self.gedrueckt, self.tab, self.frage = [], 0, 0, 0, False, False
         self.quelle = self.zweite = self.ziel = ''
-        self.desktop = self.menue = True
+        self.desktop, self.menue, self.android = True, True, False
+        # Text zur App auf der letzten Seite; lang: vier Zeilen statt drei
+        self.app, self.app_fehlt, self.app_lang = '', False, False
         self.von_selbst = False
         self.prueft = self.gut = False
         self.art = self.mangel = self.zusatz = self.fehler = self.letzte = ''
-        self.fehlt, self.platz = 0, 1800000000
+        self.fehlt, self.platz, self.platz_android = 0, 1800000000, 1300000000
         self.anteil = self.gezeigt = 0.0
         self.nr = 1
         self.beginn, self.rest, self.rest_seit = 0, 0.0, 0
@@ -703,8 +706,9 @@ class Installer:
         self.seite, self.fokus, self.frage = S_LAUF, 0, False
         self.anteil = self.gezeigt = 0.0
         self.nr, self.beginn, self.rest = 1, JETZT(), 0.0
+        self.app, self.app_fehlt, self.app_lang = '', False, False
         SDL.SDL_DisableScreenSaver()
-        if not self.starten('--ziel', self.ziel, *self.quellen()):
+        if not self.starten(*(['--android'] if self.android else []), '--ziel', self.ziel, *self.quellen()):
             self.nicht_gestartet()
 
     def aufraeumen(self):
@@ -751,7 +755,14 @@ class Installer:
                 T('Sie lassen sich aus einer zweiten Quelle erg\u00e4nzen, etwa einer Installation oder der CD.',
                   'They can be taken from a second source, such as an installation or the CD.'))
         elif art == 'G':
-            self.platz = int(wert)
+            self.platz, self.platz_android = int(wert), int(f[2])
+        elif art == 'H':
+            self.app = T('F\u00fcrs Handy liegt TechnoMage-Android.apk im Spielordner: aufs Handy kopieren und dort antippen. Zum Spielen brauchst du einen Controller. Die App enth\u00e4lt das ganze Spiel und ist nur f\u00fcr dich, bitte nicht weitergeben.',
+                         'TechnoMage-Android.apk is in the game folder: copy it to your phone and tap it there. You need a controller to play. The app contains the whole game and is for you only, please do not share it.') + (' ' + wert if wert else '')
+            self.app_lang = bool(wert)
+        elif art == 'W':
+            self.app = T('Das Spiel ist fertig, nur die App f\u00fcr Android lie\u00df sich nicht bauen: ', 'The game is ready, only the Android app could not be built: ') + wert.replace('\\n', '\n')
+            self.app_fehlt = self.app_lang = True
         elif art == 'S':
             self.nr = int(wert)
         elif art == 'P':
@@ -934,11 +945,13 @@ class Installer:
         self.pfadfeld(self.ziel, '', y + 50)
         if self.frei_fuer != self.ziel or self.jetzt - self.frei_seit > 2000:   # nicht in jedem Bild fragen
             self.frei_fuer, self.frei_seit, self.frei_wert = self.ziel, self.jetzt, frei(self.ziel)
-        raum = self.frei_wert > self.platz
-        z.absatz(T('Ben\u00f6tigt ', 'Needs ') + self.gb(self.platz) + T(', frei sind ', ', available: ') + self.gb(self.frei_wert) + '.',
+        noetig = self.platz + (self.platz_android if self.android else 0)
+        raum = self.frei_wert > noetig
+        z.absatz(T('Ben\u00f6tigt ', 'Needs ') + self.gb(noetig) + T(', frei sind ', ', available: ') + self.gb(self.frei_wert) + '.',
                  PX + 50, y + 110, 670, 34, 24, C_DIM if raum else C_GOLD)
-        self.haken(K_DESKTOP, self.desktop, T('Verkn\u00fcpfung auf dem Desktop', 'Shortcut on the desktop'), 612)
-        self.haken(K_START, self.menue, T('Eintrag im Anwendungsmen\u00fc', 'Entry in the application menu'), 658)
+        self.haken(K_DESKTOP, self.desktop, T('Verkn\u00fcpfung auf dem Desktop', 'Shortcut on the desktop'), 596)
+        self.haken(K_START, self.menue, T('Eintrag im Anwendungsmen\u00fc', 'Entry in the application menu'), 640)
+        self.haken(K_ANDROID, self.android, T('Dazu eine App f\u00fcr Android bauen (APK)', 'Also build an app for Android phones (APK)'), 684)
         z.rechteck(PX + 50, 728, 670, 1, ALPHA(C_BRASS, .6))
         self.knopf(K_ENDE, T('Beenden', 'Quit'), PX + 50, 749, 43, 36, LINKS)
         self.knopf(K_LOS, T('Installieren', 'Install'), PX + 706, 749, 43, 36, RECHTS, self.gut and raum)
@@ -985,7 +998,7 @@ class Installer:
         z = self.z
         self.tafel(64, 760, T('Installation l\u00e4uft', 'Installing'))
         y = 186
-        for i, s in enumerate(SCHRITT):
+        for i, s in enumerate(SCHRITT if self.android else SCHRITT[:-1]):
             jetzt, war = i + 1 == self.nr, i + 1 < self.nr
             if jetzt:
                 z.verlauf(PX + 27, y, 716, 54, 0x6B965FFF, 0x0F965FFF)
@@ -997,7 +1010,7 @@ class Installer:
             else:
                 z.rechteck(PX + 69, y + 24, 7, 7, C_OFF)
             z.text(T(*s), PX + 112, y, 54, 36, C_GOLD if jetzt else C_TEXT if war else C_OFF)
-            y += 58
+            y += 56 if self.android else 58
         # Balken wie die Regler der Einstellungen, nur groesser
         self.gezeigt += (self.anteil - self.gezeigt) * .15
         f, y = min(1.0, self.gezeigt), 530
@@ -1033,9 +1046,15 @@ class Installer:
         z, rechts = self.z, 1842
         eintraege = ((K_SPIELEN, T('Spielen', 'Play')), (K_OEFFNEN, T('Ordner \u00f6ffnen', 'Open folder')), (K_ENDE, T('Beenden', 'Quit')))
         t = T('TechnoMage ist installiert', 'TechnoMage is installed')
+        hoch, titel = (119, 353) if self.app_lang else (92, 380)
         for _ in range(2):
-            z.schein(t, rechts, 380, 70, 52, 0xE6000000, RECHTS)
-        z.text(t, rechts, 380, 70, 52, C_GOLD, RECHTS)
+            z.schein(t, rechts, titel, 70, 52, 0xE6000000, RECHTS)
+        z.text(t, rechts, titel, 70, 52, C_GOLD, RECHTS)
+        if self.app:                                # zur App fuer Android
+            farbe = C_GOLD if self.app_fehlt else C_TEXT
+            z.rechteck(rechts - 764, 548 - hoch, 764, hoch, ALPHA(C_NIGHT, .82))
+            z.rechteck(rechts - 764, 548 - hoch, 3, hoch, C_GOLD if self.app_fehlt else C_BRASS)
+            z.absatz(self.app, rechts - 746, 554 - hoch, 734, hoch - 12, 22, farbe)
         eins = any(self.an(nr) for nr, _ in eintraege)
         y = 1080 - 262 - 88 * 3
         for i, (nr, t) in enumerate(eintraege):
@@ -1137,6 +1156,8 @@ class Installer:
             self.desktop = not self.desktop
         elif nr == K_START:
             self.menue = not self.menue
+        elif nr == K_ANDROID:
+            self.android = not self.android
         elif nr == K_LOS:
             self.los()
         elif nr == K_ABBRUCH:
@@ -1371,6 +1392,8 @@ def main():
             f.von_selbst = True
         elif s == '--ohne-verknuepfungen':
             f.desktop = f.menue = False
+        elif s == '--android':
+            f.android = True
         elif s in ('--quelle', '--zweite', '--ziel', '--sprache') and wert is not None:
             i += 1
             if s == '--quelle':

@@ -1,7 +1,7 @@
 """TechnoMage-Konverter: aus der eigenen CD oder Installation ein Spiel fuer heutige PCs.
 
-Aufruf: konverter.py QUELLE [--zweite QUELLE] [--ziel ORDNER] [--pruefen] [--kerne N] [--arbeit-behalten]
-                     [--sprache de|en|fr|it|es]
+Aufruf: konverter.py QUELLE [--zweite QUELLE] [--ziel ORDNER] [--pruefen] [--android] [--kerne N]
+                     [--arbeit-behalten] [--sprache de|en|fr|it|es]
 
 QUELLE ist der Ordner einer Installation, ein CD-Laufwerk oder ein CD-Image
 (ISO, BIN, CUE, IMG, MDF), oder ein Ordner mit mehreren Images. Fehlt dort etwas
@@ -14,10 +14,12 @@ Zeile eine Meldung, Felder durch Tabulator getrennt, Zeilenumbruch als \\n:
   Q  Beschreibung der Quelle
   Z  was aus anderen Images dazukommt (Satz fuer den Spieler)
   M  Zahl fehlender oder beschaedigter Dateien, Zahl davon im Ordner Sfx, Namen
-  G  Platzbedarf in Byte im Zielordner
+  G  Platzbedarf in Byte im Zielordner, zusaetzlich fuer die App (--android)
   S  Nummer des Schritts
   P  Fortschritt insgesamt (0..1)
   L  Bilddatei mit dem Schriftzug des Spiels
+  H  Android: Hinweis, was an der App fehlt (leer: alles darin)
+  W  Android: Die App liess sich nicht bauen, Grund. Das Spiel fuer den PC ist fertig.
   F  fertig
   A  Abbruch mit Erklaerung fuer den Spieler
   X  unerwarteter Fehler
@@ -55,7 +57,7 @@ ORDNER = ('Gfx', 'Lev', 'Rul', 'Sfx', 'Txt', 'Mov', 'Mus', 'Spc')
 EINSTELLUNG = 'TECHMAGE.CFG'            # gibt es nur, wenn der Spieler sie angelegt hat
 VERZICHTBAR = ('music.cfg', 'technomage.ico', 'handbuch.pdf', 'steuerung.pdf', 'readme.rtf')
 BEILAGEN = ('SDL2.dll', 'OpenAL32.dll') if system.WINDOWS else ('lib', 'TechnoMage.png')
-EIGENES = ('TechnoMage_entpackt.exe', system.PROGRAMM, system.SPIELCODE, *BEILAGEN, 'hd', 'menue', 'Lizenzen', '_arbeit')
+EIGENES = ('TechnoMage_entpackt.exe', 'TechnoMage-Android.apk', system.PROGRAMM, system.SPIELCODE, *BEILAGEN, 'hd', 'menue', 'Lizenzen', '_arbeit')
 ARBEITSPLATZ = 900 * 1000 * 1000        # Zwischendateien und erzeugte Bilder (gemessen 0,8 GB)
 
 # Deutsch, Englisch, Sekunden auf dem Entwicklungsrechner
@@ -63,7 +65,8 @@ SCHRITTE = (('Spieldateien kopieren', 'Copying game files', 5),
             ('Men\u00fcbilder und Schriften erzeugen', 'Creating menu images and fonts', 10),
             ('Spielcode \u00fcbersetzen', 'Translating the game code', 40),
             ('Programm bauen (dauert am l\u00e4ngsten)', 'Building the program (takes longest)', 65),
-            ('Spiel zusammenstellen', 'Assembling the game', 1))
+            ('Spiel zusammenstellen', 'Assembling the game', 1),
+            ('App f\u00fcr Android bauen', 'Building the Android app', 75))        # nur mit --android
 
 
 def finde(ordner, name):
@@ -79,11 +82,12 @@ def finde(ordner, name):
 class Anzeige:
     """Fuer das Eingabefenster."""
 
-    def __init__(self):
+    def __init__(self, android=False):
         self.nr, self.start = 0, time.time()
+        self.schritte = SCHRITTE if android else SCHRITTE[:-1]
 
     def melde(self, art, *felder):
-        if art in 'QZM':
+        if art in 'QZMHW':
             print(' '.join(str(f) for f in felder))
 
     def schritt(self):
@@ -95,18 +99,18 @@ class Anzeige:
         p = int(anteil * 100)
         if p != self.alt:
             self.alt = p
-            print('\r[%d/%d] %-44s %3d %%' % (self.nr, len(SCHRITTE), T(*SCHRITTE[self.nr - 1][:2]), p), end='', flush=True)
+            print('\r[%d/%d] %-44s %3d %%' % (self.nr, len(self.schritte), T(*self.schritte[self.nr - 1][:2]), p), end='', flush=True)
 
     def fertig(self):
-        print('\r[%d/%d] %-44s %s (%.0f s)' % (self.nr, len(SCHRITTE), T(*SCHRITTE[self.nr - 1][:2]),
+        print('\r[%d/%d] %-44s %s (%.0f s)' % (self.nr, len(self.schritte), T(*self.schritte[self.nr - 1][:2]),
                                               T('fertig', 'done'), time.time() - self.t), flush=True)
 
 
 class Maschine(Anzeige):
     """Fuer das Installationsprogramm."""
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, android=False):
+        super().__init__(android)
         self.aus = sys.stdout
 
     def melde(self, art, *felder):
@@ -119,7 +123,7 @@ class Maschine(Anzeige):
         self.melde('S', self.nr)
 
     def zeige(self, anteil):
-        zeiten = [s for _, _, s in SCHRITTE]
+        zeiten = [s for _, _, s in self.schritte]
         p = (sum(zeiten[:self.nr - 1]) + zeiten[self.nr - 1] * min(1, max(0, anteil))) / sum(zeiten)
         if p - self.alt >= 0.002:
             self.alt = p
@@ -265,6 +269,11 @@ def mangel(fehlt):
              'Please provide a second source that has them intact: an installation, the CD or another image.') % (n, namen)
 
 
+def android_platz(gesamt):
+    """APK (gemessen 0,69 der Spieldaten) und Zwischendateien"""
+    return gesamt * 8 // 10 + 300 * 1000 * 1000
+
+
 def pruefen(a, z):
     b = Bestand(a.quellen)
     b.programm()
@@ -277,7 +286,8 @@ def pruefen(a, z):
     zusatz = b.zusatz(len(a.quellen) == 1)
     if zusatz and not fehlt:
         z.melde('Z', zusatz)
-    z.melde('G', sum(g for g, _ in b.alle().values()) + ARBEITSPLATZ)
+    gesamt = sum(g for g, _ in b.alle().values())
+    z.melde('G', gesamt + ARBEITSPLATZ, android_platz(gesamt))
     z.melde('F')
 
 
@@ -328,11 +338,11 @@ def aufraeumen(ziel):
         pass                            # noch etwas Fremdes darin
 
 
-def kopieren(b, ziel, z):
+def kopieren(b, ziel, z, android):
     weitere = list(b.weitere())
     gesamt = sum(g for g, _ in b.alle().values()) + sum(k.namen[n] for _, k, n in weitere)
     frei = shutil.disk_usage(ziel).free
-    noetig = ARBEITSPLATZ + max(0, gesamt - sum(os.path.getsize(os.path.join(ziel, n)) for n in b.alle()
+    noetig = ARBEITSPLATZ + (android_platz(gesamt) if android else 0) + max(0, gesamt - sum(os.path.getsize(os.path.join(ziel, n)) for n in b.alle()
                                                 if os.path.exists(os.path.join(ziel, n))))
     if frei < noetig:
         raise Abbruch(T('Zu wenig Platz: %.1f GB frei, etwa %.1f GB n\u00f6tig.',
@@ -430,7 +440,7 @@ def umwandeln(a, z):
     log = open(os.path.join(arbeit, 'protokoll.txt'), 'w', encoding='utf-8')
     try:
         z.schritt()
-        kopieren(b, ziel, z)
+        kopieren(b, ziel, z, a.android)
         z.fertig()
 
         z.schritt()
@@ -475,6 +485,17 @@ def umwandeln(a, z):
                 os.replace(neu, neu[:-4])
         shutil.copytree(os.path.join(WURZEL, 'Lizenzen'), os.path.join(ziel, 'Lizenzen'), dirs_exist_ok=True)
         z.fertig()
+
+        if a.android:                   # ein Fehler hier verdirbt nicht das Spiel fuer den PC
+            z.schritt()
+            import android
+            try:
+                hinweis = android.bauen(os.path.join(HIER, 'zig', system.ZIG), arbeit, dateien, os.path.join(prog, 'huelle.apk'), ziel,
+                                        os.path.join(WURZEL, 'Lizenzen'), b.sprachen, kerne, z.zeige)
+                z.fertig()
+                z.melde('H', hinweis)
+            except Exception as e:                                  # noqa: BLE001
+                z.melde('W', '%s: %s' % (type(e).__name__, e))
     finally:
         log.close()
     if not a.arbeit_behalten:
@@ -494,6 +515,8 @@ def main():
     ap.add_argument('--zweite', help=T('weitere Quelle fuer fehlende oder beschaedigte Dateien', 'another source for missing or damaged files'))
     ap.add_argument('--ziel', default=os.path.join(os.path.dirname(WURZEL), 'TechnoMage-Spiel'), help=T('Vorgabe: %(default)s', 'default: %(default)s'))
     ap.add_argument('--pruefen', action='store_true', help=T('nur nachsehen, ob die Quelle vollstaendig ist', 'only check whether the source is complete'))
+    ap.add_argument('--android', action='store_true', help=T('dazu eine App fuer Android bauen (APK im Zielordner, nur fuer den eigenen Gebrauch)',
+                                                            'also build an app for Android (APK in the destination folder, for your own use only)'))
     ap.add_argument('--kerne', type=int, help=T('gleichzeitige Aufgaben (Vorgabe: nach Prozessor und Speicher)', 'parallel tasks (default: by processor and memory)'))
     ap.add_argument('--arbeit-behalten', action='store_true', help=T('Zwischendateien nicht loeschen', 'keep intermediate files'))
     ap.add_argument('--sprache', choices=sprache.SPRACHEN, help=T('Vorgabe: wie das System', 'default: same as the system'))
@@ -512,7 +535,7 @@ def main():
     if not a.quelle:
         ap.error(T('Es fehlt die Quelle: Spielordner, CD-Laufwerk oder CD-Image', 'The source is missing: game folder, CD drive or CD image'))
     a.quellen = [p for p in (a.quelle, a.zweite) if p]
-    z = Maschine() if a.maschine else Anzeige()
+    z = (Maschine if a.maschine else Anzeige)(a.android)
     try:
         (pruefen if a.pruefen else umwandeln)(a, z)
         return 0

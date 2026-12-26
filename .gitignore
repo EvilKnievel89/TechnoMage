@@ -10,6 +10,8 @@ __pycache__/
 # Spieldateien und daraus erzeugter Code gehoeren nie ins Repository
 *.exe
 *.run
+*.apk
+Android-Schluessel.json
 *.so
 *.so.*
 *.dll

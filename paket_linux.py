@@ -36,6 +36,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 LADEN = os.path.join(HIER, 'werkzeuge', 'linux', 'download')
 WINE = os.path.join(HIER, 'werkzeuge', 'linux', 'wine-include')
 KHRONOS = os.path.join(HIER, 'werkzeuge', 'bibliotheken', 'khronos')
+HUELLE = os.path.join(HIER, 'build', 'android', 'huelle.apk')          # paket_android.py, unter Windows gebaut
 INSTALLER = os.path.join(HIER, 'TechnoMage-Installer-Linux-AMD64.run')
 
 
@@ -114,13 +115,14 @@ def python_paket(quelle, ziel):
 
 
 def zig_paket(quelle, ziel):
-    """Zig nur fuer C unter Linux mit glibc auf x86_64."""
+    """Zig nur fuer C unter Linux mit glibc auf x86_64 und fuer Android."""
     def weg(rel, name):
         if rel == '.':
             return name in ('docs', 'lldb', 'build-web', 'init', 'libcxx', 'libcxxabi', 'libtsan')
         if rel == 'libc':
             return name in ('darwin', 'freebsd', 'mingw', 'musl', 'netbsd', 'openbsd', 'wasi')
-        return rel == 'libc/include' and name not in ('any-linux-any', 'generic-glibc', 'x86-linux-any', 'x86-linux-gnu')
+        return rel == 'libc/include' and name not in ('any-linux-any', 'generic-glibc', 'x86-linux-any', 'x86-linux-gnu',
+                                                             'aarch64-linux-any', 'aarch64-linux-gnu')
     lib = os.path.join(quelle, 'lib')
     for o, ds, fs in os.walk(lib):
         rel = os.path.relpath(o, lib)
@@ -157,6 +159,7 @@ def zusammenstellen(bau, werk, prog, lib):
     kopie(sdl, os.path.join(kern, 'programm', 'lib', 'libSDL2-2.0.so.0'))
     kopie('/usr/lib/x86_64-linux-gnu/libopenal.so.1', os.path.join(kern, 'programm', 'lib', 'libopenal.so.1'))
     kopie(os.path.join(start, 'symbol.png'), os.path.join(kern, 'programm', 'TechnoMage.png'))
+    kopie(HUELLE, os.path.join(kern, 'programm', 'huelle.apk'))
     zig_paket(os.path.join(werk, 'zig'), os.path.join(kern, 'zig'))
 
     liz = os.path.join(daten, 'Lizenzen')
@@ -179,6 +182,7 @@ def zusammenstellen(bau, werk, prog, lib):
         f.write('lib/libopenal.so.1: OpenAL Soft, unveraendert aus dem Debian-Paket libopenal1 %s.\n'
                 'Quellen: https://sources.debian.org/src/openal-soft/ - die Datei darf durch eine andere Fassung ersetzt werden.\n\n%s' % (version, openal))
     for a, b in ((os.path.join(HIER, 'LICENSE'), 'TechnoMage-Installer.txt'), (os.path.join(werk, 'sdl', 'LICENSE.txt'), 'SDL2.txt'),
+                 (os.path.join(HIER, 'werkzeuge', 'bibliotheken', 'openal', 'LICENSE-pffft'), 'OpenAL-Soft-pffft.txt'),
                  (os.path.join(HIER, 'pcrecomp', 'LICENSE'), 'pcrecomp.txt'), (os.path.join(werk, 'zig', 'LICENSE'), 'Zig.txt'),
                  (os.path.join(HIER, 'konverter', 'bilder', 'IMFell_OFL.txt'), 'IM-Fell-English-SC.txt'),
                  (os.path.join(HIER, 'konverter', 'schriften', 'DejaVu-Lizenz.txt'), 'DejaVu.txt'),
@@ -242,6 +246,8 @@ def main():
     a = ap.parse_args()
     if not sys.platform.startswith('linux'):
         sys.exit('paket_linux.py laeuft unter Linux, unter Windows so: wsl python3 paket_linux.py')
+    if not a.nur_programm and not os.path.exists(HUELLE):
+        sys.exit('Es fehlt %s, zuerst unter Windows paket_android.py ausfuehren.' % HUELLE)
     werk = auspacken(a.bau)
     prog, lib = programm(a.bau, werk)
     if not a.nur_programm:

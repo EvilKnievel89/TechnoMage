@@ -23,7 +23,9 @@ WERK = os.path.join(HIER, 'werkzeuge')
 BAU = os.path.join(HIER, 'build')
 ZIEL = os.path.join(BAU, 'paket')           # Inhalt der Nutzlast
 INSTALLER = os.path.join(HIER, 'TechnoMage-Installer-Windows-AMD64.exe')
+HUELLE = os.path.join(BAU, 'android', 'huelle.apk')         # paket_android.py
 MARKE = '.tm_konverter'
+ZIG_ANDROID = ('any-linux-any', 'aarch64-linux-any', 'aarch64-linux-gnu', 'generic-glibc')     # Header in lib/libc/include
 
 
 def setup_bilder(ziel=os.path.join(BAU, 'setup')):
@@ -98,7 +100,7 @@ def python_paket(ziel):
 
 
 def zig_paket(ziel):
-    """Zig ohne die Teile, die fuer eine 32-Bit-DLL in C nicht gebraucht werden."""
+    """Zig nur fuer C: 32-Bit-DLL fuer Windows und 64-Bit-Bibliothek fuer Android."""
     lib = os.path.join(WERK, 'zig', 'lib')
     fremd = ('glibc', 'musl', 'wasi', 'darwin', 'freebsd', 'netbsd', 'openbsd')
 
@@ -109,7 +111,7 @@ def zig_paket(ziel):
         if rel == 'libc':
             return [n for n in namen if n in fremd]
         if rel == 'libc/include':
-            return [n for n in namen if not n.startswith('any-windows')]
+            return [n for n in namen if not n.startswith('any-windows') and n not in ZIG_ANDROID]
         return []
     shutil.copytree(lib, os.path.join(ziel, 'lib'), ignore=weg)
     for f in ('zig.exe', 'LICENSE'):
@@ -117,6 +119,8 @@ def zig_paket(ziel):
 
 
 def paket():
+    if not os.path.exists(HUELLE):
+        sys.exit('Es fehlt %s, zuerst paket_android.py ausfuehren.' % HUELLE)
     if os.path.isdir(ZIEL):
         if not os.path.exists(os.path.join(ZIEL, MARKE)):
             sys.exit(ZIEL + ' ist kein von paket.py erstellter Ordner, nicht angefasst.')
@@ -139,6 +143,7 @@ def paket():
     shutil.copy2(os.path.join(BAU, 'tm_recomp.lib'), prog)
     shutil.copy2(os.path.join(libs, 'SDL2', 'lib', 'x86', 'SDL2.dll'), prog)
     shutil.copy2(os.path.join(libs, 'openal', 'bin', 'soft_oal.dll'), os.path.join(prog, 'OpenAL32.dll'))
+    shutil.copy2(HUELLE, prog)
     python_paket(os.path.join(kern, 'python'))
     zig_paket(os.path.join(kern, 'zig'))
     liz = os.path.join(ZIEL, 'Lizenzen')

@@ -2,6 +2,7 @@
 import ctypes
 import os
 import subprocess
+import uuid
 
 WINDOWS = os.name == 'nt'
 PROGRAMM = 'tm_recomp.exe' if WINDOWS else 'tm_recomp'
@@ -63,6 +64,23 @@ def freier_speicher():
             return next(int(z.split()[1]) * 1024 for z in f if z.startswith('MemAvailable:'))
     except (OSError, StopIteration):
         return 4e9
+
+
+def spielstaende():
+    """Ordner fuer Spielstaende und Einstellungen, wie im Hauptprogramm (savedir.c, plat_lin.c)."""
+    if not WINDOWS:
+        xdg = os.environ.get('XDG_DATA_HOME', '')
+        return os.path.join(xdg if xdg.startswith('/') else os.path.expanduser('~/.local/share'), 'TechnoMage')
+    if os.environ.get('TM_DATEN'):          # Testhilfe
+        return os.environ['TM_DATEN']
+    # KnownFolders.h: FOLDERID_SavedGames {4c5c32ff-bb9d-43b0-b5b4-2d72e54eaaa4}, KF_FLAG_CREATE
+    nr = (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID('4c5c32ff-bb9d-43b0-b5b4-2d72e54eaaa4').bytes_le)
+    p = ctypes.c_wchar_p()
+    if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(nr), 0x8000, None, ctypes.byref(p)):
+        raise OSError('SavedGames')
+    ordner = os.path.join(p.value, 'TechnoMage')
+    ctypes.windll.ole32.CoTaskMemFree(p)
+    return ordner
 
 
 def ort(ordner, name):

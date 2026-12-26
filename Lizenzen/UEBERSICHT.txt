@@ -21,6 +21,11 @@ Im Spiel (Ordner des fertigen Spiels; die Schrift auch im Installer)
   DejaVu Sans / Serif          frei          DejaVu.txt
   Anton                        SIL OFL 1.1   Anton.txt
 
+  Nur in der App fuer Android (dort OpenAL Soft 1.25.2, zum Bauen an zwei Stellen
+  angepasst, siehe bibliotheken_android.sh im Quelltext dieses Projekts)
+  ffmpeg 7.1.3, nur Bink       LGPL 2.1+     FFmpeg-Android-LGPL.txt
+                               fest eingebaut, Quelltext und Bauanleitung stehen dort
+
 Nur im Installer
   TechnoMageRecomp, rc-unpack und rc-media   MIT   TechnoMageRecomp.txt
     (GameRecomp; nach Python uebertragen in konverter/upx.py und konverter/quelle.py)

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="tm.recomp.spiel" android:versionCode="1" android:versionName="0.1">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- extractNativeLibs=false: Die Bibliotheken bleiben ungepackt in der APK -->
+    <application android:label="TechnoMage" android:icon="@drawable/symbol" android:appCategory="game"
+        android:allowBackup="false" android:extractNativeLibs="false"
+        android:theme="@style/Spiel">
+        <activity android:name="tm.recomp.TechnoMage" android:exported="true"
+            android:launchMode="singleInstance" android:alwaysRetainTaskState="true"
+            android:screenOrientation="sensorLandscape" android:resizeableActivity="false"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -142,6 +142,51 @@ void tm_android_brightness(int tenths) {
     (*e)->DeleteLocalRef(e, a);
 }
 
+#ifdef TM_SPIELCODE_DLL
+/* App aus dem Installer: Spieldaten und Spielcode liegen in der APK. libspielcode.so
+ * nennt libmain.so als Abhaengigkeit und findet darin Register und Funktionen. */
+#include "spielcode.h"
+
+const recomp_dispatch_entry_t* tm_spielcode_table;
+uint32_t tm_spielcode_count;
+void* const tm_spielcode_keep[] = { &g_flag_k, &g_flag_a, &g_flag_b, &g_flag_cf,
+                                    &recomp_yield_hook, &g_backedges, g_st_i64 };
+
+int tm_spielcode_load(void) {
+    typedef const recomp_dispatch_entry_t* (*table_fn)(uint32_t version, uint32_t* count);
+    void* m = dlopen("libspielcode.so", RTLD_NOW | RTLD_LOCAL);
+    table_fn get = m ? (table_fn)dlsym(m, "tm_spielcode") : NULL;
+    if (get) tm_spielcode_table = get(TM_SPIELCODE_VERSION, &tm_spielcode_count);
+    if (!tm_spielcode_table || !tm_spielcode_count) {
+        const char* why = m ? "libspielcode.so: falsche Version" : dlerror();
+        fprintf(stderr, "[spielcode] %s\n", why);
+        tm_plat_warn(why);
+        return 0;
+    }
+    fprintf(stderr, "[spielcode] %u Funktionen\n", tm_spielcode_count);
+    return 1;
+}
+
+const char* tm_android_game(void) {
+    JNIEnv* e = SDL_AndroidGetJNIEnv();
+    jobject a = SDL_AndroidGetActivity();
+    int n = 0;
+    if (e && a) {
+        jclass c = (*e)->GetObjectClass(e, a);
+        jmethodID m = (*e)->GetMethodID(e, c, "getPackageCodePath", "()Ljava/lang/String;");
+        jstring s = m ? (*e)->CallObjectMethod(e, a, m) : NULL;
+        const char* apk = s ? (*e)->GetStringUTFChars(e, s, NULL) : NULL;
+        if (apk) n = tm_apkfs_init(apk), (*e)->ReleaseStringUTFChars(e, s, apk);
+        if ((*e)->ExceptionCheck(e)) (*e)->ExceptionClear(e);
+        (*e)->DeleteLocalRef(e, c);
+        (*e)->DeleteLocalRef(e, a);
+    }
+    return n ? "/apk" : tm_android_path("Spiel");
+}
+#else
+const char* tm_android_game(void) { return tm_android_path("Spiel"); }
+#endif
+
 /* Aufrufkette fuer den Absturzbericht (crash_lin.c); execinfo.h gibt es erst ab API 33. */
 static _Unwind_Reason_Code frame(struct _Unwind_Context* c, void* arg) {
     FILE* f = arg;

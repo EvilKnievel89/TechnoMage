@@ -3,6 +3,7 @@
 Die Uebersetzung selbst steht in run_lift.py und pcrecomp. Hier laeuft sie auf
 mehrere Prozesse verteilt, und das Ergebnis wird mit dem beiliegenden Zig (das
 einen C-Compiler enthaelt) zu einer 32-Bit-DLL, unter Linux zu einer 64-Bit-Bibliothek.
+Dasselbe C wird fuer Android noch einmal uebersetzt (libspielcode.so, android.py).
 """
 import concurrent.futures as cf
 import multiprocessing as mp
@@ -56,8 +57,8 @@ def _heben(adressen):
 def kopfdatei(ziel):
     """recomp_types.h fuer die DLL: Register und Zustand kommen aus dem Programm."""
     with open(os.path.join(os.environ['PCRECOMP'], 'runtime', 'recomp32', 'recomp_types.h'), encoding='utf-8') as f:
-        s = f.read()
-    if not system.WINDOWS:              # die .so findet alles ueber die Symboltabelle des Programms
+        s = rein = f.read()
+    if not system.WINDOWS:              # eine .so findet alles ueber die Symboltabelle des Programms
         with open(os.path.join(ziel, 'recomp_types.h'), 'w', encoding='utf-8') as f:
             f.write(s)
         return
@@ -68,7 +69,7 @@ def kopfdatei(ziel):
     if n < 15 or a != 3 or b != 1:
         raise RuntimeError(T('recomp_types.h hat einen unerwarteten Aufbau (%d, %d, %d)', 'recomp_types.h has an unexpected layout (%d, %d, %d)') % (n, a, b))
     with open(os.path.join(ziel, 'recomp_types.h'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write(s)
+        f.write('#ifndef _WIN32\n%s\n#else\n%s\n#endif\n' % (rein, s))    # ohne _WIN32: Android
 
 
 def erzeugen(exe, ziel, kerne, melde):
@@ -115,28 +116,36 @@ def erzeugen(exe, ziel, kerne, melde):
         f.write('#include "recomp_types.h"\n#include "recomp_funcs.h"\n'
                 'static const recomp_dispatch_entry_t tabelle[] = {\n'
                 + ''.join('    { 0x%08Xu, %s },\n' % (a, n) for _, a, n in chunk) + '};\n'
-                '%s const recomp_dispatch_entry_t* tm_spielcode(uint32_t version, uint32_t* zahl) {\n'
+                '#ifdef _WIN32\n__declspec(dllexport)\n#else\n__attribute__((visibility("default")))\n#endif\n'
+                'const recomp_dispatch_entry_t* tm_spielcode(uint32_t version, uint32_t* zahl) {\n'
                 '    *zahl = version == %du ? sizeof tabelle / sizeof tabelle[0] : 0;\n'
-                '    return *zahl ? tabelle : 0;\n}\n' % ('__declspec(dllexport)' if system.WINDOWS else '__attribute__((visibility("default")))', VERSION))
+                '    return *zahl ? tabelle : 0;\n}\n' % VERSION)
     return dateien + ['tabelle.c']
 
 
-OPTIONEN = ['-O2', '-fno-strict-aliasing', '-fwrapv', '-fno-sanitize=undefined', '-ffp-contract=off', '-w',
-            '-DRECOMP_RETADDR=0u', '-DRECOMP_LOCAL_REGS']
+ALLGEMEIN = ['-O2', '-fno-strict-aliasing', '-fwrapv', '-fno-sanitize=undefined', '-ffp-contract=off', '-w',
+             '-DRECOMP_RETADDR=0u', '-DRECOMP_LOCAL_REGS']
 if system.WINDOWS:
-    OPTIONEN += ['-target', 'x86-windows-gnu', '-mcpu=pentium4', '-DRECOMP_FLAT_MEMORY']
+    OPTIONEN = ALLGEMEIN + ['-target', 'x86-windows-gnu', '-mcpu=pentium4', '-DRECOMP_FLAT_MEMORY']
 else:                           # Speicher des Spiels als Block an fester Stelle, wie in cmake/Linux.cmake
-    OPTIONEN += ['-target', 'x86_64-linux-gnu.2.38', '-mcpu=x86_64', '-fPIC', '-fvisibility=hidden',
+    OPTIONEN = ALLGEMEIN + ['-target', 'x86_64-linux-gnu.2.38', '-mcpu=x86_64', '-fPIC', '-fvisibility=hidden',
                  '-DRECOMP_MEM_BASE=0x100000000000ull']
+# Android: Speicher wie in cmake/Linux.cmake, char mit Vorzeichen wie auf x86. x18 haelt
+# Android fuer sich frei (Schattenstapel), der Compiler fuer Linux nicht.
+ANDROID = ALLGEMEIN + ['-target', 'aarch64-linux-gnu', '-ffixed-x18', '-fsigned-char', '-fPIC', '-fvisibility=hidden',
+                       '-DRECOMP_MEM_BASE=0x2000000000ull']
+# ohne C-Bibliothek (die kommt aus libmain.so); 16 KB: Speicherseiten neuerer Geraete
+ANDROID_LINKEN = ['-nostdlib', '-Wl,-soname,libspielcode.so', '-Wl,-z,max-page-size=16384', '-Wl,--allow-shlib-undefined']
 
 
-def uebersetzen(zig, ordner, dateien, bibliothek, dll, kerne, melde):
-    """bibliothek: Importbibliothek des Hauptprogramms, nur Windows"""
+def uebersetzen(zig, ordner, dateien, bibliothek, dll, kerne, melde, android=False):
+    """bibliothek: Importbibliothek des Hauptprogramms (Windows) oder libmain.so (Android)"""
+    optionen, endung = (ANDROID, '.arm.o') if android else (OPTIONEN, '.o')
     env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=os.path.join(ordner, 'zig-cache'),
                ZIG_LOCAL_CACHE_DIR=os.path.join(ordner, 'zig-cache'))
 
     def lauf(*args):
-        r = subprocess.run([zig, 'cc'] + OPTIONEN + list(args), cwd=ordner, env=env, capture_output=True, text=True,
+        r = subprocess.run([zig, 'cc'] + optionen + list(args), cwd=ordner, env=env, capture_output=True, text=True,
                            encoding='utf-8', errors='replace', **system.RUHIG)
         if r.returncode:
             raise RuntimeError('Compiler: ' + r.stderr.strip()[-3000:])
@@ -145,7 +154,7 @@ def uebersetzen(zig, ordner, dateien, bibliothek, dll, kerne, melde):
     gesamt, fertig = sum(groesse.values()), 0
     with cf.ThreadPoolExecutor(kerne) as pool:
         # die groessten zuerst, damit am Ende nicht einer allein laeuft
-        laeufe = {pool.submit(lauf, '-c', f, '-o', f[:-2] + '.o'): f
+        laeufe = {pool.submit(lauf, '-c', f, '-o', f[:-2] + endung): f
                   for f in sorted(dateien, key=groesse.get, reverse=True)}
         try:
             for l in cf.as_completed(laeufe):
@@ -156,5 +165,5 @@ def uebersetzen(zig, ordner, dateien, bibliothek, dll, kerne, melde):
             pool.shutdown(cancel_futures=True)
             raise
     with open(os.path.join(ordner, 'objekte.txt'), 'w') as f:
-        f.write('\n'.join(d[:-2] + '.o' for d in dateien))
-    lauf('-shared', '-s', '-o', dll, '@objekte.txt', *([bibliothek] if bibliothek else []))
+        f.write('\n'.join(d[:-2] + endung for d in dateien))
+    lauf('-shared', '-s', *(ANDROID_LINKEN if android else []), '-o', dll, '@objekte.txt', *([bibliothek] if bibliothek else []))

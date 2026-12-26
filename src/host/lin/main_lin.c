@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
     int window = -1;                        /* -1 = aus TechnoMage.ini */
 #ifdef __ANDROID__
     tm_android_init();
-    game = tm_android_path("Spiel");
+    game = tm_android_game();
     char need[1200];
     snprintf(need, sizeof need, "%s/%s", game, image);
     if (access(need, R_OK) != 0) {

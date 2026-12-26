@@ -161,6 +161,13 @@ Spieldateien erzeugen → `TechnoMage.exe` entpacken und nach C übersetzen →
 `spielcode.dll` bauen. Unter Linux heißt sie `spielcode.so`; das Hauptprogramm ist
 dort ein 64-Bit-Programm (pcrecomps Laufzeit `win32hle`).
 
+Für Android liegt dem Installer eine App-Hülle ohne Spielcode und Spieldaten bei.
+Der Konverter übersetzt den Spielcode ein zweites Mal (arm64), packt ihn mit den
+Spieldaten in die Hülle und signiert die APK mit einem eigenen Schlüssel. Der liegt bei
+den Spielständen (`Android-Schluessel.json`); ohne ihn nimmt das Handy eine neu gebaute
+APK nicht als Update an. Die App liest die Daten direkt aus der APK. Passt nicht alles
+unter 2 GB, fallen Sprachen weg.
+
 ## Aufbau
 
 | Ordner | Inhalt |
@@ -168,6 +175,7 @@ dort ein 64-Bit-Programm (pcrecomps Laufzeit `win32hle`).
 | `src/host` | Hauptprogramm: Grafik, Ton, Eingabe, Menüs |
 | `src/getrennt` | Schnittstelle zwischen Hauptprogramm und Spielcode |
 | `src/host/lin`, `src/getrennt/linux` | die Teile davon nur für Linux |
+| `android` | Manifest, Java-Teil und Stil der App für Android |
 | `src/setup` | das Installationsprogramm (Fenster und Entpacker) für Windows |
 | `src/setup/linux` | dasselbe für Linux: Startskript und Fenster (Python, SDL2) |
 | `konverter` | der Konverter (Python), den der Installer unsichtbar startet |
@@ -179,6 +187,23 @@ dort ein 64-Bit-Programm (pcrecomps Laufzeit `win32hle`).
 | `doku/bilder` | Bilder für diese Seite |
 
 ## Selbst bauen
+
+### App-Hülle für Android
+
+Beide Installer brauchen `build/android/huelle.apk`. Gebaut wird sie unter Windows mit dem
+Android-SDK (`build-tools`, `platforms`, `cmake`, NDK r28c), einem JDK ab 17 und diesen
+Ordnern, zusätzlich zu denen unter „Windows“ und `werkzeuge/linux/wine-include` von „Linux“:
+
+| Pfad | Inhalt |
+|---|---|
+| `werkzeuge/android/download` | `SDL2-2.32.10.tar.gz`, `openal-soft-1.25.2.tar.bz2`, `ffmpeg-7.1.3.tar.xz` |
+| `werkzeuge/android/arm64` | baut `bibliotheken_android.sh` daraus (einmal, in Git Bash) |
+
+`ANDROID_SDK_ROOT` und `JAVA_HOME` zeigen auf SDK und JDK:
+
+```powershell
+python paket_android.py
+```
 
 ### Windows
 
@@ -230,7 +255,7 @@ python konverter/konverter.py QUELLE --zweite QUELLE --ziel ORDNER
 ```
 
 `QUELLE` darf auch ein Ordner mit mehreren Images sein. `--zweite` ist nur bei
-beschädigten Quellen nötig, `--pruefen` prüft nur.
+beschädigten Quellen nötig, `--pruefen` prüft nur, `--android` baut dazu die APK.
 `--sprache de|en|fr|it|es` gilt auch hier. Unter Linux geht das auch mit dem fertigen
 Installer, etwa auf einem Rechner ohne Desktop:
 

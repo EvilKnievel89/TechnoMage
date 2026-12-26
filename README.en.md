@@ -164,6 +164,13 @@ files → unpack `TechnoMage.exe` and translate it to C → build `spielcode.dll
 On Linux it is called `spielcode.so`, and the main program is a 64-bit program there
 (pcrecomp's `win32hle` runtime).
 
+For Android the installer includes an app shell without game code or game data. The
+converter compiles the game code a second time (arm64), packs it into the shell together
+with the game data and signs the APK with a key of its own. The key is stored with the
+saved games (`Android-Schluessel.json`); without it the phone will not accept a rebuilt
+APK as an update. The app reads the data straight from the APK. If everything does not
+fit below 2 GB, languages are left out.
+
 Source comments are in German.
 
 ## Layout
@@ -173,6 +180,7 @@ Source comments are in German.
 | `src/host` | main program: graphics, sound, input, menus |
 | `src/getrennt` | interface between main program and game code |
 | `src/host/lin`, `src/getrennt/linux` | the Linux-only parts of these |
+| `android` | manifest, Java part and style of the Android app |
 | `src/setup` | the installer for Windows (window and unpacker) |
 | `src/setup/linux` | the same for Linux: start script and window (Python, SDL2) |
 | `konverter` | the converter (Python), started invisibly by the installer |
@@ -184,6 +192,23 @@ Source comments are in German.
 | `doku/bilder` | images for this page |
 
 ## Building it yourself
+
+### App shell for Android
+
+Both installers need `build/android/huelle.apk`. It is built on Windows with the Android
+SDK (`build-tools`, `platforms`, `cmake`, NDK r28c), a JDK 17 or newer and these folders, in
+addition to those under “Windows” and `werkzeuge/linux/wine-include` from “Linux”:
+
+| Path | Contents |
+|---|---|
+| `werkzeuge/android/download` | `SDL2-2.32.10.tar.gz`, `openal-soft-1.25.2.tar.bz2`, `ffmpeg-7.1.3.tar.xz` |
+| `werkzeuge/android/arm64` | built from these by `bibliotheken_android.sh` (once, in Git Bash) |
+
+`ANDROID_SDK_ROOT` and `JAVA_HOME` point to the SDK and the JDK:
+
+```powershell
+python paket_android.py
+```
 
 ### Windows
 
@@ -237,7 +262,7 @@ python konverter/konverter.py SOURCE --zweite SOURCE --ziel FOLDER
 
 `SOURCE` may also be a folder with several images. `--zweite` (second source) is only
 needed for damaged sources, `--ziel` is the
-destination, `--pruefen` only checks. `--sprache de|en|fr|it|es` works here too. On Linux
+destination, `--pruefen` only checks, `--android` also builds the APK. `--sprache de|en|fr|it|es` works here too. On Linux
 the finished installer can do this as well, for example on a computer without a desktop:
 
 ```sh

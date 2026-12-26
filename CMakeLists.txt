@@ -1,12 +1,12 @@
 # =============================================================================
-# TechnoMage - Hauptprogramm (Windows, 32 Bit) ohne Spielcode; Linux: cmake/Linux.cmake
+# TechnoMage - Hauptprogramm (Windows, 32 Bit) ohne Spielcode; Linux, Android: cmake/Linux.cmake
 #
 # Enthaelt nur eigenen Code und die Laufzeit von pcrecomp. Der uebersetzte
 # Spielcode entsteht beim Spieler als spielcode.dll (konverter/), siehe
 # src/getrennt/spielcode.h. Gebaut wird mit paket.cmd.
 # =============================================================================
 cmake_minimum_required(VERSION 3.20)
-if(NOT CMAKE_HOST_WIN32)
+if(NOT CMAKE_HOST_WIN32 OR CMAKE_TOOLCHAIN_FILE)     # Toolchain: Android, siehe paket_android.py
   project(TechnoMagePublish C)
   include(cmake/Linux.cmake)
   return()

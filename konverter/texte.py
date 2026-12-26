@@ -13,6 +13,13 @@ TEXTE = {
                                              'Compilazione del programma (la più lunga)',
                                              'Compilando el programa (lo más largo)'),
     'Assembling the game': ('Assemblage du jeu', 'Assemblaggio del gioco', 'Montando el juego'),
+    'Building the Android app': ("Compilation de l'application Android", "Compilazione dell'app Android", 'Compilando la app para Android'),
+    'Left out of the app for lack of space: %s.': ("Absent de l'application, faute de place\u00a0: %s.", "Escluso dall'app per mancanza di spazio: %s.",
+                                                   'Fuera de la app por falta de espacio: %s.'),
+    'also build an app for Android (APK in the destination folder, for your own use only)': (
+        'créer aussi une application Android (APK dans le dossier de destination, pour votre usage personnel uniquement)',
+        "creare anche un'app per Android (APK nella cartella di destinazione, solo per uso personale)",
+        'crear también una app para Android (APK en la carpeta de destino, solo para uso personal)'),
     'done': ('terminé', 'fatto', 'listo'),
     # Quelle
     'installed game folder': ('jeu installé', 'gioco installato', 'juego instalado'),
