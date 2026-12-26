@@ -4,7 +4,7 @@
  * (konverter/konverter.py), der gepackt an dieser EXE haengt. Er laeuft
  * unsichtbar und meldet seinen Fortschritt zeilenweise (--maschine).
  *
- * TechnoMage-Installer.exe [--quelle PFAD] [--zweite PFAD] [--ziel ORDNER] [--los] [--sprache de|en|fr|it|es]
+ * TechnoMage-Installer-Windows-AMD64.exe [--quelle PFAD] [--zweite PFAD] [--ziel ORDNER] [--los] [--sprache de|en|fr|it|es]
  */
 #include "zeichnen.h"
 #include "nutzlast.h"

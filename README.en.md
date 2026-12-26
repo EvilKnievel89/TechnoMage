@@ -9,7 +9,7 @@ current Windows and Linux: high resolution, widescreen, crisp text, gamepad, new
 ![The main menu](doku/bilder/hauptmenue.en.jpg)
 
 **No game data is included here.** You need your own copy of TechnoMage.
-Status: version 1.1 for Windows, first version for Linux.
+Status: version 1.2 for Windows and Linux, the first release for Linux.
 
 > **Language:** The installer speaks English, French, German, Italian or Spanish,
 > depending on the language of the system. The game itself is based on a German edition.
@@ -26,7 +26,10 @@ Status: version 1.1 for Windows, first version for Linux.
 
 **[Go to the download page](https://github.com/EvilKnievel89/TechnoMage/releases)**
 and get only one file, listed under “Assets” of the newest entry:
-**`TechnoMage-Installer.exe`** for Windows or **`TechnoMage-Installer.run`** for Linux.
+
+- Windows: **`TechnoMage-Installer-Windows-AMD64.exe`**
+- Linux: **`TechnoMage-Installer-Linux-AMD64.run`**
+
 You do not need “Source code”. Nothing else has to be installed.
 
 ## What you need
@@ -48,10 +51,11 @@ You do not need “Source code”. Nothing else has to be installed.
 ## Installing
 
 1. **Start the installer.**
-   - Windows: `TechnoMage-Installer.exe`. The file is not signed, so Windows may show a
-     warning on first start. The checksum (SHA-256) is on the download page.
-   - Linux: run `sh TechnoMage-Installer.run` in a terminal, without `sudo`. Or make the
-     file executable in its properties and run it as a program.
+   - Windows: `TechnoMage-Installer-Windows-AMD64.exe`. The file is not signed,
+     so Windows may show a warning on first start. The checksum (SHA-256) is on
+     the download page.
+   - Linux: run `sh TechnoMage-Installer-Linux-AMD64.run` in a terminal, without
+     `sudo`. Or make the file executable in its properties and run it as a program.
 2. **Choose the source:** “CD image …” or “Folder or CD …”, or drag the file or
    folder onto the window. The installer finds an inserted or mounted CD by itself.
    A check mark shows that the edition fits.
@@ -199,7 +203,7 @@ repository:
 python paket.py
 ```
 
-The result is `TechnoMage-Installer.exe`. The converter, Python and Zig are
+The result is `TechnoMage-Installer-Windows-AMD64.exe`. The converter, Python and Zig are
 attached to the file in compressed form and unpacked to the temp folder on start.
 The language follows Windows; `--sprache de|en|fr|it|es` sets it.
 The French, Italian and Spanish texts are in `src/setup/texte.h` and
@@ -220,7 +224,7 @@ dpkg-dev libsdl2-dev libopenal-dev`. In addition to `werkzeuge/python-pakete` an
 python3 paket_linux.py
 ```
 
-The result is `TechnoMage-Installer.run`, a shell script with an archive attached. It unpacks
+The result is `TechnoMage-Installer-Linux-AMD64.run`, a shell script with an archive attached. It unpacks
 itself to `~/.cache` and cleans up when it ends. On the first run `bibliotheken_linux.sh`
 downloads the Debian source package of ffmpeg and builds it (Bink only). Texts used only on
 Linux are in `src/setup/linux/fenster.py`.
@@ -237,7 +241,7 @@ destination, `--pruefen` only checks. `--sprache de|en|fr|it|es` works here too.
 the finished installer can do this as well, for example on a computer without a desktop:
 
 ```sh
-sh TechnoMage-Installer.run --konsole SOURCE --ziel FOLDER
+sh TechnoMage-Installer-Linux-AMD64.run --konsole SOURCE --ziel FOLDER
 ```
 
 ---

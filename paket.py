@@ -2,7 +2,7 @@
 """Baut Hauptprogramm und Installer fuer Windows und packt alles in eine Datei fuer Spieler.
 (Linux: paket_linux.py)
 
-Nur fuer Entwickler; Spieler bekommen das Ergebnis, TechnoMage-Installer.exe.
+Nur fuer Entwickler; Spieler bekommen das Ergebnis, TechnoMage-Installer-Windows-AMD64.exe.
 Darin steckt der Konverter samt Python und Compiler (src/setup/nutzlast.h).
 Braucht Visual Studio (C++ fuer x86, CMake, Ninja) und werkzeuge\\ (nicht im
 Git, siehe README "Selbst bauen").
@@ -22,7 +22,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 WERK = os.path.join(HIER, 'werkzeuge')
 BAU = os.path.join(HIER, 'build')
 ZIEL = os.path.join(BAU, 'paket')           # Inhalt der Nutzlast
-INSTALLER = os.path.join(HIER, 'TechnoMage-Installer.exe')
+INSTALLER = os.path.join(HIER, 'TechnoMage-Installer-Windows-AMD64.exe')
 MARKE = '.tm_konverter'
 
 
@@ -178,7 +178,7 @@ class Packer:
 
 
 def nutzlast():
-    """installer.exe + gepackter Ordner ZIEL -> TechnoMage-Installer.exe (Aufbau: src/setup/nutzlast.h)"""
+    """installer.exe + gepackter Ordner ZIEL -> TechnoMage-Installer-Windows-AMD64.exe (Aufbau: src/setup/nutzlast.h)"""
     dateien = [os.path.join(o, f) for o, _, fs in os.walk(ZIEL) for f in fs]
     # gleichartige Dateien nebeneinander packen besser
     dateien.sort(key=lambda p: (os.path.splitext(p)[1].lower(), p.lower()))

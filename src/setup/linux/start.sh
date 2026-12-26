@@ -1,6 +1,6 @@
 #!/bin/sh
-# TechnoMage-Installer fuer Linux (x86_64). Start: sh TechnoMage-Installer.run
-# Installer for Linux (x86_64). To start:           sh TechnoMage-Installer.run
+# TechnoMage-Installer fuer Linux (x86_64). Start: sh TechnoMage-Installer-Linux-AMD64.run
+# Installer for Linux (x86_64). To start:           sh TechnoMage-Installer-Linux-AMD64.run
 #
 # Diese Datei ist ein Skript mit angehaengtem Inhalt (paket_linux.py). Es packt
 # Python, SDL2 und das Fenster in einen eigenen Ordner aus und startet es; beim

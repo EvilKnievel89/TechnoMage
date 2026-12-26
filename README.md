@@ -9,7 +9,7 @@ Auflösung, Breitbild, scharfe Schrift, Gamepad, neue Menüs.
 ![Das Hauptmenü](doku/bilder/hauptmenue.jpg)
 
 **Hier sind keine Spieldaten enthalten.** Du brauchst dein eigenes TechnoMage.
-Stand: Version 1.1 für Windows, erste Fassung für Linux.
+Stand: Version 1.2 für Windows und Linux, unter Linux die erste Fassung.
 
 [Für Spieler](#für-spieler) · [Für Entwickler](#für-entwickler) · [Lizenz](#lizenz)
 
@@ -21,8 +21,11 @@ Stand: Version 1.1 für Windows, erste Fassung für Linux.
 
 **[Zur Download-Seite](https://github.com/EvilKnievel89/TechnoMage/releases)** –
 dort beim neuesten Eintrag unter „Assets“ nur eine Datei laden:
-**`TechnoMage-Installer.exe`** für Windows oder **`TechnoMage-Installer.run`** für
-Linux. „Source code“ brauchst du nicht. Es muss nichts weiter installiert werden.
+
+- Windows: **`TechnoMage-Installer-Windows-AMD64.exe`**
+- Linux: **`TechnoMage-Installer-Linux-AMD64.run`**
+
+„Source code“ brauchst du nicht. Es muss nichts weiter installiert werden.
 Der Installer spricht Deutsch, Englisch, Französisch, Italienisch oder Spanisch, je
 nach Sprache des Systems.
 
@@ -46,11 +49,12 @@ nach Sprache des Systems.
 ## Installieren
 
 1. **Installer starten.**
-   - Windows: `TechnoMage-Installer.exe`. Die Datei ist nicht signiert, Windows kann
-     deshalb beim ersten Start warnen. Die Prüfsumme (SHA-256) steht auf der
-     Download-Seite.
-   - Linux: im Terminal `sh TechnoMage-Installer.run`, ohne `sudo`. Oder die Datei in
-     den Eigenschaften ausführbar machen und als Programm ausführen.
+   - Windows: `TechnoMage-Installer-Windows-AMD64.exe`. Die Datei ist nicht
+     signiert, Windows kann deshalb beim ersten Start warnen. Die Prüfsumme
+     (SHA-256) steht auf der Download-Seite.
+   - Linux: im Terminal `sh TechnoMage-Installer-Linux-AMD64.run`, ohne `sudo`.
+     Oder die Datei in den Eigenschaften ausführbar machen und als Programm
+     ausführen.
 2. **Quelle wählen:** „CD-Image …“ oder „Ordner oder CD …“, oder die Datei bzw.
    den Ordner auf das Fenster ziehen. Eine eingelegte oder eingebundene CD findet
    der Installer selbst. Ein Haken zeigt, dass die Ausgabe passt.
@@ -193,7 +197,7 @@ Nötig sind Visual Studio 2022 oder neuer (C++ für x86, CMake), Python 3.14
 python paket.py
 ```
 
-Ergebnis ist `TechnoMage-Installer.exe`. Konverter, Python und Zig hängen gepackt
+Ergebnis ist `TechnoMage-Installer-Windows-AMD64.exe`. Konverter, Python und Zig hängen gepackt
 an der Datei und werden beim Start in den Temp-Ordner entpackt. Die Sprache folgt
 Windows; `--sprache de|en|fr|it|es` wählt sie fest. Die Texte auf Französisch,
 Italienisch und Spanisch stehen in `src/setup/texte.h` und `konverter/texte.py`;
@@ -214,7 +218,7 @@ pkg-config dpkg-dev libsdl2-dev libopenal-dev`. Zu `werkzeuge/python-pakete` und
 python3 paket_linux.py
 ```
 
-Ergebnis ist `TechnoMage-Installer.run`: ein Shellskript mit angehängtem Archiv. Es
+Ergebnis ist `TechnoMage-Installer-Linux-AMD64.run`: ein Shellskript mit angehängtem Archiv. Es
 entpackt sich nach `~/.cache` und räumt beim Beenden auf. ffmpeg (nur Bink) lädt und baut
 `bibliotheken_linux.sh` beim ersten Mal aus dem Debian-Quellpaket. Texte nur für Linux
 stehen in `src/setup/linux/fenster.py`.
@@ -231,7 +235,7 @@ beschädigten Quellen nötig, `--pruefen` prüft nur.
 Installer, etwa auf einem Rechner ohne Desktop:
 
 ```sh
-sh TechnoMage-Installer.run --konsole QUELLE --ziel ORDNER
+sh TechnoMage-Installer-Linux-AMD64.run --konsole QUELLE --ziel ORDNER
 ```
 
 ---

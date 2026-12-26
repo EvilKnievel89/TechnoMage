@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Baut Hauptprogramm und Installer fuer Linux: TechnoMage-Installer.run
+"""Baut Hauptprogramm und Installer fuer Linux: TechnoMage-Installer-Linux-AMD64.run
 
 Nur fuer Entwickler. Laeuft unter Linux oder im WSL (Debian 13), siehe README
 "Selbst bauen". Gebraucht wird werkzeuge/linux/download mit den dort genannten
 Dateien. Gebaut wird in ~/.cache/tm-linux (--bau ORDNER), weil werkzeuge und
 Ergebnis auch auf einem Windows-Laufwerk liegen koennen.
 
-Aufbau von TechnoMage-Installer.run:
+Aufbau von TechnoMage-Installer-Linux-AMD64.run:
   start.sh | tar.gz mit start/ (Python, SDL2, Fenster) | Bloecke (xz) |
   Verzeichnis (xz, JSON) | Fuss (32 Byte)
   Fuss:         "TMSETUP2", u64 Lage, u64 Laenge, u32 CRC-32 des Verzeichnisses, u32 0
@@ -36,7 +36,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 LADEN = os.path.join(HIER, 'werkzeuge', 'linux', 'download')
 WINE = os.path.join(HIER, 'werkzeuge', 'linux', 'wine-include')
 KHRONOS = os.path.join(HIER, 'werkzeuge', 'bibliotheken', 'khronos')
-INSTALLER = os.path.join(HIER, 'TechnoMage-Installer.run')
+INSTALLER = os.path.join(HIER, 'TechnoMage-Installer-Linux-AMD64.run')
 
 
 def geladen(muster):

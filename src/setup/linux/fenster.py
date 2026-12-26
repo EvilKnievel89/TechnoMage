@@ -5,9 +5,9 @@ und Pillow. Beides und Python liegen dem Installer bei; start.sh packt sie aus
 und ruft dieses Programm auf. Die Arbeit macht der Konverter
 (konverter/konverter.py --maschine), der gepackt an der Installer-Datei haengt.
 
-TechnoMage-Installer.run [--quelle PFAD] [--zweite PFAD] [--ziel ORDNER] [--los]
-                         [--ohne-verknuepfungen] [--sprache de|en|fr|it|es]
-TechnoMage-Installer.run --konsole QUELLE [Optionen von konverter.py]
+TechnoMage-Installer-Linux-AMD64.run [--quelle PFAD] [--zweite PFAD] [--ziel ORDNER] [--los]
+                                     [--ohne-verknuepfungen] [--sprache de|en|fr|it|es]
+TechnoMage-Installer-Linux-AMD64.run --konsole QUELLE [Optionen von konverter.py]
 """
 import collections
 import ctypes as C
@@ -51,10 +51,10 @@ EIGENE = {
     'Choose this folder': ('Choisir ce dossier', 'Scegli questa cartella', 'Elegir esta carpeta'),
     'Nothing to choose here.': ('Rien à choisir ici.', "Qui non c'è nulla da scegliere.", 'Aquí no hay nada que elegir.'),
     'This folder cannot be opened.': ("Ce dossier ne peut pas être ouvert.", 'Questa cartella non può essere aperta.', 'No se puede abrir esta carpeta.'),
-    'No window can be opened here: %s\nWithout a window: sh TechnoMage-Installer.run --konsole SOURCE --ziel FOLDER': (
-        "Impossible d'ouvrir une fenêtre ici\u00a0: %s\nSans fenêtre\u00a0: sh TechnoMage-Installer.run --konsole SOURCE --ziel DOSSIER",
-        'Qui non si può aprire una finestra: %s\nSenza finestra: sh TechnoMage-Installer.run --konsole ORIGINE --ziel CARTELLA',
-        'Aquí no se puede abrir una ventana: %s\nSin ventana: sh TechnoMage-Installer.run --konsole ORIGEN --ziel CARPETA'),
+    'No window can be opened here: %s\nWithout a window: sh TechnoMage-Installer-Linux-AMD64.run --konsole SOURCE --ziel FOLDER': (
+        "Impossible d'ouvrir une fenêtre ici\u00a0: %s\nSans fenêtre\u00a0: sh TechnoMage-Installer-Linux-AMD64.run --konsole SOURCE --ziel DOSSIER",
+        'Qui non si può aprire una finestra: %s\nSenza finestra: sh TechnoMage-Installer-Linux-AMD64.run --konsole ORIGINE --ziel CARTELLA',
+        'Aquí no se puede abrir una ventana: %s\nSin ventana: sh TechnoMage-Installer-Linux-AMD64.run --konsole ORIGEN --ziel CARPETA'),
 }
 
 
@@ -1390,8 +1390,8 @@ def main():
     try:
         f.zeige()
     except OSError as e:
-        print(T('Hier l\u00e4sst sich kein Fenster \u00f6ffnen: %s\nOhne Fenster: sh TechnoMage-Installer.run --konsole QUELLE --ziel ORDNER',
-                'No window can be opened here: %s\nWithout a window: sh TechnoMage-Installer.run --konsole SOURCE --ziel FOLDER') % e, file=sys.stderr)
+        print(T('Hier l\u00e4sst sich kein Fenster \u00f6ffnen: %s\nOhne Fenster: sh TechnoMage-Installer-Linux-AMD64.run --konsole QUELLE --ziel ORDNER',
+                'No window can be opened here: %s\nWithout a window: sh TechnoMage-Installer-Linux-AMD64.run --konsole SOURCE --ziel FOLDER') % e, file=sys.stderr)
         return 1
     return 0
 
