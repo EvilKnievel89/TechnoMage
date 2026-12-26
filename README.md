@@ -93,6 +93,7 @@ CD, Image oder Originalordner werden nur gelesen, nie verändert.
 Unter „Einstellungen“ → „Anzeige“ gibt es auf dem Handy eigene Punkte: Renderauflösung,
 Akku und Temperaturen im Bild und die Helligkeit des Bildschirms. Bei FPS stehen die
 Bildraten deines Handys zur Wahl, etwa 60, 90 und 120. Höhere Werte brauchen mehr Strom.
+VSync ist auf dem Handy immer an und steht dort nicht zur Wahl.
 
 **Die APK enthält das ganze Spiel aus deiner CD. Sie ist nur für dich, gib sie nicht
 weiter.** Getestet ist sie auf dem Nothing Phone (2) und dem Samsung Galaxy A52s.

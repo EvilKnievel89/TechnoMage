@@ -92,7 +92,8 @@ The CD, image or original folder is only read, never changed.
 
 On the phone “Settings” → “Display” has entries of its own: render resolution, battery and
 temperatures on screen, and the brightness of the display. FPS offers the refresh rates of
-your phone, such as 60, 90 and 120. Higher values use more power.
+your phone, such as 60, 90 and 120. Higher values use more power. VSync is always on there
+and not offered as a setting.
 
 **The APK contains the whole game from your CD. It is only for you, do not pass it on.**
 It has been tested on the Nothing Phone (2) and the Samsung Galaxy A52s.
