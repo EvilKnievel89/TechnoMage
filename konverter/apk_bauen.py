@@ -132,10 +132,12 @@ def _packen(auftrag):
 
 
 def bauen(huelle, dateien, ziel, schluesseldatei, melde=lambda anteil: None):
-    """dateien: Name in der APK -> Pfad. Bibliotheken bleiben ungepackt an 16-KB-Grenzen."""
+    """dateien: Name in der APK -> Pfad oder Inhalt, ersetzt Gleichnamiges der Huelle. Bibliotheken bleiben ungepackt an 16-KB-Grenzen."""
     arbeit = []
     with zipfile.ZipFile(huelle) as z:
         for i in z.infolist():
+            if i.filename in dateien:
+                continue
             fest = i.filename.endswith('.so') or i.filename == 'resources.arsc'
             arbeit.append((i.filename, z.read(i), fest))
     arbeit += [(n, p, n.endswith('.so')) for n, p in sorted(dateien.items())]
