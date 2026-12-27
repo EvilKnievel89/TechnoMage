@@ -12,10 +12,12 @@ Aufruf: python paket.py [--nur-programm]
 import concurrent.futures as cf
 import ctypes
 import os
+import re
 import shutil
 import struct
 import subprocess
 import sys
+import zipfile
 import zlib
 
 HIER = os.path.dirname(os.path.abspath(__file__))
@@ -54,6 +56,29 @@ def setup_bilder(ziel=os.path.join(BAU, 'setup')):
     symbol.save(os.path.join(ziel, 'symbol.png'))
     symbol.save(os.path.join(ziel, 'setup.ico'), sizes=[(n, n) for n in (16, 20, 24, 32, 40, 48, 64, 128, 256)])
     shutil.copyfile(os.path.join(bilder, 'IMFeENsc28P.ttf'), os.path.join(ziel, 'schrift.ttf'))
+
+
+def pruefe_version():
+    """Version aus setup.rc (steht auch im Hauptmenue, cmake/Version.cmake); die App muss dieselbe nennen."""
+    with open(os.path.join(HIER, 'src', 'setup', 'setup.rc'), encoding='latin-1') as f:
+        rc = f.read()
+    with open(os.path.join(HIER, 'android', 'AndroidManifest.xml'), encoding='utf-8') as f:
+        app = re.search(r'versionName="([^"]+)"', f.read())[1]
+    alle = {'.'.join(v.split(',')[:3]) for v in re.findall(r'^(?:FILE|PRODUCT)VERSION ([\d,]+)', rc, re.M)}
+    alle |= set(re.findall(r'"(?:File|Product)Version", "([^"]+)"', rc))
+    if alle != {app}:
+        sys.exit('Versionen passen nicht zusammen: setup.rc %s, AndroidManifest.xml %s' % (', '.join(sorted(alle)), app))
+    return app
+
+
+def pruefe_huelle():
+    """Eine alte App-Huelle zeigt im Hauptmenue eine alte Version: nicht einpacken."""
+    if not os.path.exists(HUELLE):
+        sys.exit('Es fehlt %s, zuerst unter Windows paket_android.py ausfuehren.' % HUELLE)
+    version = pruefe_version()
+    with zipfile.ZipFile(HUELLE) as z:
+        if b'\0v' + version.encode() + b'\0' not in z.read('lib/arm64-v8a/libmain.so'):
+            sys.exit('%s ist nicht von Version %s, zuerst unter Windows paket_android.py ausfuehren.' % (HUELLE, version))
 
 
 def programm():
@@ -119,8 +144,7 @@ def zig_paket(ziel):
 
 
 def paket():
-    if not os.path.exists(HUELLE):
-        sys.exit('Es fehlt %s, zuerst paket_android.py ausfuehren.' % HUELLE)
+    pruefe_huelle()
     if os.path.isdir(ZIEL):
         if not os.path.exists(os.path.join(ZIEL, MARKE)):
             sys.exit(ZIEL + ' ist kein von paket.py erstellter Ordner, nicht angefasst.')

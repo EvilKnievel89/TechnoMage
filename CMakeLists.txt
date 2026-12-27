@@ -8,10 +8,12 @@
 cmake_minimum_required(VERSION 3.20)
 if(NOT CMAKE_HOST_WIN32 OR CMAKE_TOOLCHAIN_FILE)     # Toolchain: Android, siehe paket_android.py
   project(TechnoMagePublish C)
+  include(cmake/Version.cmake)
   include(cmake/Linux.cmake)
   return()
 endif()
 project(TechnoMagePublish C CXX RC)
+include(cmake/Version.cmake)
 
 if(NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
   message(FATAL_ERROR "Der Host braucht MSVC fuer 32 Bit (native32 nutzt dessen Inline-Assembler)")

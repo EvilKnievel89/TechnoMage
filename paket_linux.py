@@ -32,6 +32,8 @@ import tarfile
 import zipfile
 import zlib
 
+from paket import pruefe_huelle
+
 HIER = os.path.dirname(os.path.abspath(__file__))
 LADEN = os.path.join(HIER, 'werkzeuge', 'linux', 'download')
 WINE = os.path.join(HIER, 'werkzeuge', 'linux', 'wine-include')
@@ -246,8 +248,8 @@ def main():
     a = ap.parse_args()
     if not sys.platform.startswith('linux'):
         sys.exit('paket_linux.py laeuft unter Linux, unter Windows so: wsl python3 paket_linux.py')
-    if not a.nur_programm and not os.path.exists(HUELLE):
-        sys.exit('Es fehlt %s, zuerst unter Windows paket_android.py ausfuehren.' % HUELLE)
+    if not a.nur_programm:
+        pruefe_huelle()
     werk = auspacken(a.bau)
     prog, lib = programm(a.bau, werk)
     if not a.nur_programm:

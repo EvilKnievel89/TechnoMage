@@ -45,6 +45,7 @@ def lauf(*args):
 
 
 def main():
+    paket.pruefe_version()
     for n in ('ANDROID_SDK_ROOT', 'JAVA_HOME'):
         if not os.environ.get(n):
             sys.exit('Die Umgebungsvariable %s fehlt.' % n)

@@ -1477,6 +1477,18 @@ void tm_ui_overlay(int w, int h) {
     ud_end();
 }
 
+/* Version des Installers klein rechts unter dem Logo (nur Hauptmenue).
+ * TM_VERSION setzt cmake/Version.cmake im Projekt fuer Spieler; der eigene
+ * Build kommt aus keinem Installer und zeigt nichts. */
+static void draw_version(void) {
+#ifdef TM_VERSION
+    if (g.root != R_MAIN) return;
+    float x = ud_width() - 76, y = 1006, fs = tm_plat_mobile() ? 30.0f : 25.0f;
+    for (int i = 0; i < 2; i++) ud_glow("v" TM_VERSION, x, y, 38, fs, 0xFF000000u, UD_RIGHT);
+    ud_text("v" TM_VERSION, x, y, 38, fs, C_DIM, UD_RIGHT, 0);
+#endif
+}
+
 int tm_ui_active(void) { return g_on && g.root != R_NONE; }
 int tm_ui_marked(void) { return g_mark; }
 int tm_ui_is_mark(float x, float y) { return x < -30000.0f && y < -30000.0f; }
@@ -1491,6 +1503,7 @@ void tm_ui_draw(float z) {
     ud_image(UT_SHADE, ud_width() - 1920, 0, 1920, 1080, 0xFFFFFFFFu);
     /* 620 breit, 72 vom rechten, 58 vom unteren Rand; Bild mit 50 Rand */
     ud_image(UT_LOGO, ud_width() - 72 - 620 - 50, 1080 - 58 - 147.5f - 50, 720, 247.5f, 0xFFFFFFFFu);
+    draw_version();
     g_hits = 0;
     if (g.root) {
         ud_alpha(ease(g.page_since, 160.0f));
