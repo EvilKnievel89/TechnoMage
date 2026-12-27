@@ -14,6 +14,8 @@ If you like, the installer also builds an app for Android phones from it.
 **No game data is included here.** You need your own copy of TechnoMage.
 Status: version 1.6 for Windows, Linux and Android.
 
+> **Android:** The app has no on-screen controls. You need a controller to play; only the menus can be tapped.
+
 > **Language:** The installer speaks English, French, German, Italian or Spanish,
 > depending on the language of the system. The game itself is based on a German edition.
 > To play it in another language, you also need an image of that retail version, see
@@ -99,14 +101,15 @@ The CD, image or original folder is only read, never changed.
 
 ## On an Android phone
 
+> **Controller required:** There are no on-screen buttons or sticks. Only the menus work by touch.
+
 ![The pause menu on the phone](doku/bilder/handy.en.jpg)
 
 1. **Build the app:** tick “App for Android phones (APK)” in the installer. At the end the destination folder
    contains `TechnoMage-Android.apk`, 1 to 1.3 GB in size depending on the languages.
 2. **Copy it to the phone**, for example with a USB cable, and tap it in the file manager.
    Android asks whether apps from this source may be installed.
-3. **Connect a controller** and start. You can also tap the menus, but to play you need the
-   controller; there are no on-screen buttons.
+3. **Connect a controller** and start.
 
 On the phone “Settings” → “Display” has entries of its own: render resolution, battery and
 temperatures on screen, and the brightness of the display. FPS offers the refresh rates of

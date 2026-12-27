@@ -14,6 +14,8 @@ Installer daraus auch eine App für Android-Handys.
 **Hier sind keine Spieldaten enthalten.** Du brauchst dein eigenes TechnoMage.
 Stand: Version 1.6 für Windows, Linux und Android.
 
+> **Android:** Die App hat keine Steuerung auf dem Bildschirm. Zum Spielen brauchst du einen Controller, nur die Menüs lassen sich antippen.
+
 [Vorteile](#was-die-neue-fassung-kann) · [Für Spieler](#für-spieler) · [Für Entwickler](#für-entwickler) · [KI](#einsatz-von-ki) · [Lizenz](#lizenz)
 
 ## Was die neue Fassung kann
@@ -99,14 +101,15 @@ CD, Image oder Originalordner werden nur gelesen, nie verändert.
 
 ## Auf dem Android-Handy
 
+> **Controller nötig:** Es gibt keine Tasten oder Sticks auf dem Bildschirm. Nur die Menüs lassen sich antippen.
+
 ![Das Pausemenü auf dem Handy](doku/bilder/handy.jpg)
 
 1. **App bauen:** im Installer „App für Android-Handys (APK)“ ankreuzen. Am Ende liegt
    `TechnoMage-Android.apk` im Zielordner, je nach Sprachen 1 bis 1,3 GB groß.
 2. **Aufs Handy kopieren**, etwa per USB-Kabel, und dort in der Dateiverwaltung
    antippen. Android fragt, ob Apps aus dieser Quelle installiert werden dürfen.
-3. **Controller verbinden** und starten. Die Menüs lassen sich auch antippen, zum Spielen
-   brauchst du den Controller; Tasten auf dem Bildschirm gibt es nicht.
+3. **Controller verbinden** und starten.
 
 Unter „Einstellungen“ → „Anzeige“ gibt es auf dem Handy eigene Punkte: Renderauflösung,
 Akku und Temperaturen im Bild und die Helligkeit des Bildschirms. Bei FPS stehen die
