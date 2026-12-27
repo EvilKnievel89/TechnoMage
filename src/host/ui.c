@@ -349,7 +349,7 @@ static int pad_buttons(uint32_t bits, int from, int to, float cx, float y, float
 enum { K_CHOICE, K_SLIDER, K_KEY, K_ACTION };
 enum { V_MODE, V_RES, V_SCALE, V_GFX, V_VSYNC, V_FPS, V_SHOW_FPS, V_SHOW_DEV, V_GAMMA, V_BRIGHT, V_TOWN };     /* row_t.id je Seite */
 enum { SO_OUT, SO_VOL };                /* SO_VOL + 0..2 */
-enum { GA_LANG, GA_WHEEL, GA_VIB, GA_GORE };
+enum { GA_LANG, GA_WHEEL, GA_VIB, GA_GORE, GA_VIDEO };
 typedef struct { int id; const char* label; int kind, value, max; const char* text; } row_t;
 #define ROW_MAX 12
 
@@ -461,6 +461,7 @@ static int rows(row_t* r) {
         if (!mobile) ROW(GA_WHEEL, T("Kamera per Mausrad", "Camera by mouse wheel"), K_CHOICE, (G32(INPUT_FLAGS) >> 30) & 1, 1, on[(G32(INPUT_FLAGS) >> 30) & 1]);
         ROW(GA_VIB, T("Vibration", "Vibration"), K_CHOICE, tm_pad_vibration(), 1, on[tm_pad_vibration()]);
         ROW(GA_GORE, T("Bluteffekte", "Blood effects"), K_CHOICE, tm_gore(), 2, gore[tm_gore()]);
+        ROW(GA_VIDEO, T("Startvideos", "Startup videos"), K_CHOICE, tm_startvideos(), 1, on[tm_startvideos()]);
         break;
     }
     return n;
@@ -500,6 +501,8 @@ static void row_set(int id, int v) {
             G32(INPUT_FLAGS) = (G32(INPUT_FLAGS) & ~0x40000000u) | (v ? 0x40000000u : 0);
         } else if (id == GA_GORE) {
             tm_gore_set(v);
+        } else if (id == GA_VIDEO) {
+            tm_startvideos_set(v);
         } else {
             tm_pad_set_vibration(v);
         }
@@ -1222,6 +1225,8 @@ static void draw_settings(void) {
                      : T("Platz ausw\xE4hlen, dann den neuen Knopf dr\xFC" "cken", "Select a slot, then press the new button");
     else if (g.tab == TAB_KEYS) foot = g.cap ? T("Neue Taste dr\xFC" "cken, Esc bricht ab", "Press the new key, Esc cancels")
                                              : T("Eingabe dr\xFC" "cken, dann die neue Taste", "Press Enter, then the new key");
+    else if (g.tab == TAB_GAME && g.sel < n && r[g.sel].id == GA_VIDEO)
+        foot = T("Gilt ab dem n\xE4" "chsten Start", "Applies from the next start");
     else foot = T("Wirkt sofort", "Takes effect immediately");
     ud_text(foot, x + 50, 753, 43, 27, g.tab == TAB_KEYS && g.msg ? C_GOLD : C_DIM, UD_LEFT, 510);
     back_button(x, g.sel == n, H_ROW + n);

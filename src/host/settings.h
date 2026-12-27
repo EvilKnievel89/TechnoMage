@@ -30,6 +30,12 @@ int tm_gore(void);
 void tm_gore_set(int v);
 void tm_gore_after_cfg(void);
 
+/* Logo-Videos beim Programmstart ([Spiel] Startvideos): 1 an, 0 ueberspringen.
+ * tm_startvideos_mark klammert ihre beiden Aufrufe ein (Lift-Patches). */
+int tm_startvideos(void);
+void tm_startvideos_set(int v);
+void tm_startvideos_mark(int begin);
+
 /* Lift-Patch 0x52F050 (WM_CLOSE an das Spielfenster) und Linux beim Schliessen
  * des SDL-Fensters: Spielwerte schreiben und das Programm beenden. */
 void tm_close_window(void);

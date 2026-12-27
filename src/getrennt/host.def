@@ -91,6 +91,7 @@ EXPORTS
     tm_stadt_camera
     tm_stadt_frame
     tm_stadt_on
+    tm_startvideos_mark
     tm_steady_after
     tm_steady_before
     tm_steady_char_begin

@@ -524,6 +524,12 @@ HOST_PATCHES = [
     # F12-Zweig 0x4273F0 laedt sonst fest Platz 10.
     (0x00426681, 'RECOMP_CALL(sub_00401168);', 'RECOMP_CALL(sub_00401168); tm_load_cfg();', 'void tm_load_cfg(void);'),
     (0x004273F0, 'PUSH32(esp, 0xAu);', 'PUSH32(esp, tm_quickload_slot());', 'uint32_t tm_quickload_slot(void);'),
+    # Startvideos (SFLOGO, LOGO beim Programmstart) auf Wunsch ueberspringen:
+    # MOVIES = 0 nur fuer diese beiden Aufrufe (settings.c, [Spiel] Startvideos).
+    (0x0044FD61, 'RECOMP_CALL(sub_00401D4D);', 'tm_startvideos_mark(1); RECOMP_CALL(sub_00401D4D);',
+     'void tm_startvideos_mark(int);'),
+    (0x0044FD6C, 'RECOMP_CALL(sub_00401D4D);', 'RECOMP_CALL(sub_00401D4D); tm_startvideos_mark(0);',
+     'void tm_startvideos_mark(int);'),
     # TechnoMage.ini als Text (settings.c, NOTES "TechnoMage.ini in Textform"):
     # statt fopen("TechnoMage.ini") beim Start (FUN_004262f0) und beim Beenden
     # (FUN_00427c20) fuellt bzw. schreibt der Host dieselben Speicherstellen;

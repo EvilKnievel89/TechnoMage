@@ -42,6 +42,7 @@
 #define COLOR_BITS    0x0055B7B4u
 #define EAX_MODE      0x0059CAFCu
 #define GORE          0x0055B7ACu   /* Bluteffekte 0..2; FUN_004262f0 setzt 1, GORE= in TECHMAGE.CFG den Wert daraus */
+#define MOVIES        0x00564B14u   /* 0: FUN_00454b00 spielt keine Filme (MOVIES= in TECHMAGE.CFG) */
 #define KEY_TABLE     0x0055E8F8u   /* Eintraege 0x50 Byte: Name +0, Bits +8 (short), Codes +0x2A/+0x2B, +0x4C/+0x4D */
 #define KEY_FLAGS     0x0055B7B8u   /* Bit 30: Mausrad dreht Kamera */
 #define FORCE_FB      0x0055B828u   /* Force Feedback (Byte) */
@@ -149,6 +150,27 @@ void tm_gore_set(int v) { G32(GORE) = (uint32_t)(g_gore = gore_valid(v)); }
 /* Nach dem Einlesen von TECHMAGE.CFG: Es gilt die TechnoMage.ini. */
 void tm_gore_after_cfg(void) { tm_gore_set(g_gore); }
 
+/* ------------------------------------------------------------ Startvideos
+ * SFLOGO und LOGO beim Programmstart (Lift-Patches 0x44FD61, 0x44FD6C). Der
+ * Intro-Film gehoert zu "Neues Spiel" und bleibt wie die Zwischenfilme. */
+static int g_startvideos = 1;
+
+int tm_startvideos(void) { return g_startvideos; }
+void tm_startvideos_set(int v) { g_startvideos = v != 0; }
+
+void tm_startvideos_mark(int begin) {
+    static uint32_t movies;
+    if (begin) {
+        movies = G32(MOVIES);
+        if (!g_startvideos) {
+            G32(MOVIES) = 0;
+            fprintf(stderr, "[einstellungen] Startvideos uebersprungen\n");
+        }
+    } else {
+        G32(MOVIES) = movies;
+    }
+}
+
 /* ------------------------------------------------------------ Werte <-> Datei */
 static void put_int(const char* sec, const char* key, long v, const char* path) {
     char b[32];
@@ -186,6 +208,7 @@ static void save_game_values(const char* path) {
     put_int("Steuerung", "MausradDrehtKamera", (G32(KEY_FLAGS) >> 30) & 1, path);
     put_int("Steuerung", "ForceFeedback", G8(FORCE_FB) ? 1 : 0, path);
     WritePrivateProfileStringA("Spiel", "Blut", k_gore[tm_gore()], path);
+    put_int("Spiel", "Startvideos", g_startvideos, path);
 }
 
 /* Spielwerte aus der Datei in den Gastspeicher; fehlende Eintraege lassen die
@@ -221,6 +244,7 @@ static void load_game_values(const char* path) {
     for (int i = 0; i < 3; i++)
         if (!_stricmp(b, k_gore[i]) || (b[0] == '0' + i && !b[1])) gore = i;
     tm_gore_set(gore);
+    if (get_int("Spiel", "Startvideos", &v, path)) tm_startvideos_set(v != 0);
 }
 
 /* ------------------------------------------------------------ Lift-Patches */
@@ -258,7 +282,7 @@ static void write_template(FILE* f) {
     uint32_t gb = G32(GAMMA);
     memcpy(&g, &gb, 4);
     fputs("; TechnoMage - Einstellungen des Spiels und von tm_recomp.\n"
-          "; Gelesen beim Start; [Lautstaerke], [Steuerung], Gamma und Blut schreibt das Spiel beim\n"
+          "; Gelesen beim Start; [Lautstaerke], [Steuerung], Gamma, Blut und Startvideos schreibt das Spiel beim\n"
           "; Beenden, [Anzeige] und [Ton] auch das Einstellungsmenue.\n"
           "\n"
           "[Anzeige]\n"
@@ -316,6 +340,8 @@ static void write_template(FILE* f) {
           "Sprache=\n"
           "; Bluteffekte bei Treffern: Keine, Original oder Mehr (ersetzt GORE in TECHMAGE.CFG)\n", f);
     fprintf(f, "Blut=%s\n", k_gore[tm_gore()]);
+    fputs("; Logo-Videos beim Programmstart: 1 an, 0 ueberspringen\n"
+          "Startvideos=1\n", f);
     fputs("\n[Steuerung]\n"
           "; je Aktion: erste Belegung, zweite Belegung\n"
           "; Taste:<DIK-Name aus dinput.h, z. B. LCONTROL, SPACE, A, LEFT, NUMPAD4> | Maus:Links/Rechts/Mitte | Joy:<1..32> | Keine\n", f);
