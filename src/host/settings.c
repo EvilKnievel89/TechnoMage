@@ -41,7 +41,7 @@
 #define D3D_GUID      0x0059CA08u
 #define COLOR_BITS    0x0055B7B4u
 #define EAX_MODE      0x0059CAFCu
-#define INI_SEEN      0x0055B7ACu   /* setzt FUN_004262f0 nach dem Lesen auf 1 */
+#define GORE          0x0055B7ACu   /* Bluteffekte 0..2; FUN_004262f0 setzt 1, GORE= in TECHMAGE.CFG den Wert daraus */
 #define KEY_TABLE     0x0055E8F8u   /* Eintraege 0x50 Byte: Name +0, Bits +8 (short), Codes +0x2A/+0x2B, +0x4C/+0x4D */
 #define KEY_FLAGS     0x0055B7B8u   /* Bit 30: Mausrad dreht Kamera */
 #define FORCE_FB      0x0055B828u   /* Force Feedback (Byte) */
@@ -136,6 +136,19 @@ static int binding_parse(const char* s, uint8_t* dev, uint8_t* code) {
     return 0;
 }
 
+/* ------------------------------------------------------------ Bluteffekte
+ * Leser im Spiel (NOTES "GORE"): 1 selten 3 Spritzer, 2 oft 8, sonst keine. */
+static const char* const k_gore[3] = { "Keine", "Original", "Mehr" };
+static int g_gore = 1;
+
+static int gore_valid(long v) { return v == 1 || v == 2 ? (int)v : 0; }
+
+int tm_gore(void) { return gore_valid((int32_t)G32(GORE)); }
+void tm_gore_set(int v) { G32(GORE) = (uint32_t)(g_gore = gore_valid(v)); }
+
+/* Nach dem Einlesen von TECHMAGE.CFG: Es gilt die TechnoMage.ini. */
+void tm_gore_after_cfg(void) { tm_gore_set(g_gore); }
+
 /* ------------------------------------------------------------ Werte <-> Datei */
 static void put_int(const char* sec, const char* key, long v, const char* path) {
     char b[32];
@@ -172,6 +185,7 @@ static void save_game_values(const char* path) {
     }
     put_int("Steuerung", "MausradDrehtKamera", (G32(KEY_FLAGS) >> 30) & 1, path);
     put_int("Steuerung", "ForceFeedback", G8(FORCE_FB) ? 1 : 0, path);
+    WritePrivateProfileStringA("Spiel", "Blut", k_gore[tm_gore()], path);
 }
 
 /* Spielwerte aus der Datei in den Gastspeicher; fehlende Eintraege lassen die
@@ -202,6 +216,11 @@ static void load_game_values(const char* path) {
     if (get_int("Steuerung", "MausradDrehtKamera", &v, path))
         G32(KEY_FLAGS) = (G32(KEY_FLAGS) & ~0x40000000u) | (v ? 0x40000000u : 0);
     if (get_int("Steuerung", "ForceFeedback", &v, path)) G32(FORCE_FB) = v ? 1 : 0;
+    int gore = g_gore;
+    GetPrivateProfileStringA("Spiel", "Blut", "", b, sizeof b, path);
+    for (int i = 0; i < 3; i++)
+        if (!_stricmp(b, k_gore[i]) || (b[0] == '0' + i && !b[1])) gore = i;
+    tm_gore_set(gore);
 }
 
 /* ------------------------------------------------------------ Lift-Patches */
@@ -212,7 +231,6 @@ uint32_t tm_ini_load(void) {
     memset(GP(void*, DD_GUID), 0, 16);
     memcpy(GP(void*, D3D_GUID), &IID_IDirect3DHALDevice, 16);
     G32(EAX_MODE) = 0;
-    G32(INI_SEEN) = 1;
     tm_lang_apply();                     /* [Spiel] Sprache; LANGUAGE in TECHMAGE.CFG kommt danach */
     fprintf(stderr, "[einstellungen] Spielwerte aus %s\n", g_path);
     return 0;
@@ -240,7 +258,7 @@ static void write_template(FILE* f) {
     uint32_t gb = G32(GAMMA);
     memcpy(&g, &gb, 4);
     fputs("; TechnoMage - Einstellungen des Spiels und von tm_recomp.\n"
-          "; Gelesen beim Start; [Lautstaerke], [Steuerung] und Gamma schreibt das Spiel beim\n"
+          "; Gelesen beim Start; [Lautstaerke], [Steuerung], Gamma und Blut schreibt das Spiel beim\n"
           "; Beenden, [Anzeige] und [Ton] auch das Einstellungsmenue.\n"
           "\n"
           "[Anzeige]\n"
@@ -296,7 +314,9 @@ static void write_template(FILE* f) {
           "; soweit die Dateien dazu im Spielordner liegen (etwa Txt\\Eng und Spc\\Eng). Wirkt beim Start, im Menue sofort.\n"
           "; Leer: Sprache von Windows (Linux: LANG), wenn vorhanden, sonst Englisch, sonst Deutsch\n"
           "Sprache=\n"
-          "\n[Steuerung]\n"
+          "; Bluteffekte bei Treffern: Keine, Original oder Mehr (ersetzt GORE in TECHMAGE.CFG)\n", f);
+    fprintf(f, "Blut=%s\n", k_gore[tm_gore()]);
+    fputs("\n[Steuerung]\n"
           "; je Aktion: erste Belegung, zweite Belegung\n"
           "; Taste:<DIK-Name aus dinput.h, z. B. LCONTROL, SPACE, A, LEFT, NUMPAD4> | Maus:Links/Rechts/Mitte | Joy:<1..32> | Keine\n", f);
     for (int i = 0; i < N_ACTIONS; i++) {
@@ -549,25 +569,33 @@ static void complete_file(void) {
     free(text);
 }
 
-/* EINSTELLUNGEN=SPIELORDNER in TECHMAGE.CFG (Debug): Einstellungen im Spielordner. */
-static int forced_game_folder(const char* game_dir) {
+/* Wert zu key aus der TECHMAGE.CFG des Spielordners (Trennzeichen wie im
+ * Spiel: Leerzeichen, Tabulator, ; und =); der letzte Eintrag gilt, Zeilen mit
+ * ; am Anfang nicht. */
+static int cfg_value(const char* game_dir, const char* key, char* out, size_t n) {
     char p[1024], line[256];
     snprintf(p, sizeof p, "%s\\TECHMAGE.CFG", game_dir);
     FILE* f = tm_plat_fopen(p, "rb");
-    int on = 0;
+    int found = 0;
     while (f && fgets(line, sizeof line, f)) {
-        char* eq = strchr(line, '=');
-        if (!eq) continue;
-        *eq = 0;
-        char* v = (char*)skip_ws(eq + 1);
-        if (!_stricmp((char*)skip_ws(line), "EINSTELLUNGEN") && !_strnicmp(v, "SPIELORDNER", 11)) on = 1;
+        if (*skip_ws(line) == ';') continue;
+        for (const char* k = strtok(line, " \t\r\n;="); k; k = strtok(NULL, " \t\r\n;=")) {
+            if (_stricmp(k, key)) continue;
+            const char* v = strtok(NULL, " \t\r\n;=");
+            if (v) { snprintf(out, n, "%s", v); found = 1; }
+        }
     }
     if (f) fclose(f);
-    return on;
+    return found;
 }
 
 void tm_settings_init(const char* game_dir) {
-    int forced = forced_game_folder(game_dir);
+    char cfg[64];
+    /* EINSTELLUNGEN=SPIELORDNER (Debug): Einstellungen im Spielordner */
+    int forced = cfg_value(game_dir, "EINSTELLUNGEN", cfg, sizeof cfg) && !_stricmp(cfg, "SPIELORDNER");
+    /* GORE= gilt nur noch, solange "Blut" in der TechnoMage.ini fehlt: Die
+     * Vorlage uebernimmt den Wert. */
+    if (cfg_value(game_dir, "GORE", cfg, sizeof cfg)) tm_gore_set(atoi(cfg));
     if (forced) tm_plat_game_file(game_dir, INI_NAME, g_path, sizeof g_path);
     else snprintf(g_path, sizeof g_path, "%s%c%s", tm_plat_data_dir(), tm_plat_sep(), INI_NAME);
     char head[4];

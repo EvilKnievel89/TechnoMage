@@ -23,6 +23,13 @@ const char* tm_settings_path(void);
 uint32_t tm_ini_load(void);
 uint32_t tm_ini_save(void);
 
+/* Bluteffekte (GORE des Spiels, [Spiel] Blut): 0 keine, 1 wie im Original, 2 mehr.
+ * Wirkt sofort; tm_gore_after_cfg stellt den Wert nach dem Lesen der
+ * TECHMAGE.CFG wieder her. */
+int tm_gore(void);
+void tm_gore_set(int v);
+void tm_gore_after_cfg(void);
+
 /* Lift-Patch 0x52F050 (WM_CLOSE an das Spielfenster) und Linux beim Schliessen
  * des SDL-Fensters: Spielwerte schreiben und das Programm beenden. */
 void tm_close_window(void);

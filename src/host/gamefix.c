@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "guest.h"
+#include "settings.h"
 #include "plat.h"
 
 /* Treffer-Blinken (FUN_00457e10, 0x458D75): Solange die Schutzzeit +0x100
@@ -78,6 +79,7 @@ int tm_load_slot = 0;                   /* 0 = aus */
 static int g_load_pending;
 
 void tm_load_cfg(void) {
+    tm_gore_after_cfg();
     if (!tm_load_slot) return;
     G32(0x00563C6Cu) = 1;               /* LEVEL */
     G32(0x00563C70u) = 1;               /* STAGE */

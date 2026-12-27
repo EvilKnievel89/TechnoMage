@@ -349,7 +349,7 @@ static int pad_buttons(uint32_t bits, int from, int to, float cx, float y, float
 enum { K_CHOICE, K_SLIDER, K_KEY, K_ACTION };
 enum { V_MODE, V_RES, V_SCALE, V_GFX, V_VSYNC, V_FPS, V_SHOW_FPS, V_SHOW_DEV, V_GAMMA, V_BRIGHT, V_TOWN };     /* row_t.id je Seite */
 enum { SO_OUT, SO_VOL };                /* SO_VOL + 0..2 */
-enum { GA_LANG, GA_WHEEL, GA_VIB };
+enum { GA_LANG, GA_WHEEL, GA_VIB, GA_GORE };
 typedef struct { int id; const char* label; int kind, value, max; const char* text; } row_t;
 #define ROW_MAX 12
 
@@ -423,6 +423,7 @@ static int rows(row_t* r) {
 #define ROW(i, l, k, v, m, t) (r[n].id = (i), r[n].label = (l), r[n].kind = (k), r[n].value = (v), r[n].max = (m), r[n].text = (t), n++)
     const char* on[2] = { T("Aus", "Off"), T("An", "On") };
     const char* dev[3] = { on[0], T("Im Pausemen\xFC", "Paused"), T("Immer", "Always") };
+    const char* gore[3] = { T("Keine", "None"), T("Original", "Original"), T("Mehr", "More") };
     int mobile = tm_plat_mobile();
     switch (g.tab) {
     case TAB_VIEW:
@@ -459,6 +460,7 @@ static int rows(row_t* r) {
         ROW(GA_LANG, T("Sprache", "Language"), K_CHOICE, tm_lang_pos(g_set.lang), tm_lang_count() - 1, tm_lang_name(g_set.lang));
         if (!mobile) ROW(GA_WHEEL, T("Kamera per Mausrad", "Camera by mouse wheel"), K_CHOICE, (G32(INPUT_FLAGS) >> 30) & 1, 1, on[(G32(INPUT_FLAGS) >> 30) & 1]);
         ROW(GA_VIB, T("Vibration", "Vibration"), K_CHOICE, tm_pad_vibration(), 1, on[tm_pad_vibration()]);
+        ROW(GA_GORE, T("Bluteffekte", "Blood effects"), K_CHOICE, tm_gore(), 2, gore[tm_gore()]);
         break;
     }
     return n;
@@ -496,6 +498,8 @@ static void row_set(int id, int v) {
             if (tm_lang_switch(tm_lang_at(v))) g_set.lang = tm_lang_at(v);
         } else if (id == GA_WHEEL) {
             G32(INPUT_FLAGS) = (G32(INPUT_FLAGS) & ~0x40000000u) | (v ? 0x40000000u : 0);
+        } else if (id == GA_GORE) {
+            tm_gore_set(v);
         } else {
             tm_pad_set_vibration(v);
         }
