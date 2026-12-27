@@ -262,7 +262,7 @@ static void write_template(FILE* f) {
           "; Vertikale Synchronisation: 1 an, 0 aus\n"
           "VSync=0\n"
           "; Sichtweite, Perspektive, RuhigeEcken, Kachelkanten und HUD gelten nur bei Grafik=Modern.\n"
-          "; Sichtweite in Kacheln (Original 24, hoechstens 32, nur gerade Werte). Figuren leben entsprechend weiter draussen. Leer: 32 bei Breitbild (breiter als 4:3), sonst Original\n"
+          "; Sichtweite in Kacheln (Original 24, hoechstens 32, nur gerade Werte). Gegner wachen unabhaengig davon wie im Original auf. Leer: 32 bei Breitbild (breiter als 4:3), sonst Original\n"
           "Sichtweite=\n"
           "; Texturen perspektivisch korrekt (weniger \"Jiggeln\"): 1 an, 0 aus wie im Original\n"
           "Perspektive=1\n"

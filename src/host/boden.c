@@ -231,7 +231,12 @@ void tm_boden_init(int on) {
     g_few = was && *was == '0';
 }
 
+/* Alt/Neu zum Vergleichen, nicht in der Fassung fuer Spieler: F10 liegt neben
+ * den Tasten zum Speichern und Laden. Dort geht [Anzeige] NeuerBoden=0. */
 void tm_boden_key(int play) {
+#ifdef TM_SPIELCODE_DLL
+    if (!getenv("TM_BODEN_TASTE")) return;
+#endif
     if (!play && !tm_stadt_on()) return;    /* F8 trinkt im Spiel das Gegengift */
     tm_boden_on = !tm_boden_on;
     fprintf(stderr, "[boden] %s\n", tm_boden_on ? "neu" : "alt");

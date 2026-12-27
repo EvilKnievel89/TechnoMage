@@ -110,14 +110,13 @@ void tm_grafik_save(const tm_grafik_set* s) {
     ini_put_int("FPSAnzeige", s->show_fps);
     ini_put_int("Bildschirmhelligkeit", s->bright);
     ini_put("AkkuAnzeige", s->show_dev == TM_DEV_OFF ? "Aus" : s->show_dev == TM_DEV_ALWAYS ? "Immer" : "Pause");
-    if (old.retro && !s->retro) {               /* zurueck zu Modern: alles an */
+    if (old.retro && !s->retro) {               /* zurueck zu Modern: alles an, ausser was
+                                                 * jemand fuer mehr Tempo abgeschaltet hat (README) */
         ini_put("Perspektive", "1");
         ini_put("RuhigeEcken", "1");
         ini_put("Kachelkanten", "1");
         ini_put("GenaueTiefe", "1");
         ini_put("NeuerBoden", "1");
-        ini_put("Kantenglaettung", "1");
-        ini_put("RuhigeTexturen", "1");
         ini_put("Kartenrand", "1");
         ini_put("Texturfilter", "1");
         ini_put("HUD", "Rand");

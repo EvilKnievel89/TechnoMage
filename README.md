@@ -10,7 +10,7 @@ Installer daraus auch eine App für Android-Handys.
 ![Das Hauptmenü](doku/bilder/hauptmenue.jpg)
 
 **Hier sind keine Spieldaten enthalten.** Du brauchst dein eigenes TechnoMage.
-Stand: Version 1.3 für Windows und Linux, neu mit der App für Android.
+Stand: Version 1.6 für Windows, Linux und Android.
 
 [Für Spieler](#für-spieler) · [Für Entwickler](#für-entwickler) · [Lizenz](#lizenz)
 
@@ -111,9 +111,11 @@ Unter „Einstellungen“ → „Anzeige“ wechselst du die Grafik, auch mitten
 | Modern (Vorgabe) | Retro |
 |---|---|
 | ![Spielszene in Modern](doku/bilder/spiel-modern.jpg) | ![Dieselbe Szene in Retro](doku/bilder/spiel-retro.jpg) |
-| Volle Auflösung, Breitbild, größere Sichtweite, ruhiges Bild, scharfe Schrift | Wie das Original: 640×480 in 4:3 mit groben Bildpunkten, ohne Verbesserungen |
+| Volle Auflösung, Breitbild, Sicht bis zum Bildrand, ruhiges Bild, scharfe Schrift | Wie das Original: 640×480 in 4:3 mit groben Bildpunkten, ohne Verbesserungen |
 
 Dort stehen auch Fenster oder Vollbild, Auflösung, VSync, Bildrate und Helligkeit.
+In Modern ist die Landschaft bis zum Bildrand zu sehen, mit Figuren und Gegenständen in der
+Ferne. Gegner wachen trotzdem erst so nah auf wie im Original. Am PC sind dazu die Kanten geglättet.
 „FPS-Anzeige“ blendet oben die Bilder pro Sekunde und die Rechenzeit je Bild ein.
 Hinter dem Hauptmenü fährt die Kamera durch Dreamertown. Mit „Menühintergrund“ stellst
 du auf ein festes Bild um; auf dem Handy ist das Bild die Vorgabe, dort hat es weniger zu rechnen.
@@ -174,6 +176,9 @@ Das Pausemenü:
   Datei an, wenn du ein
   [Problem meldest](https://github.com/EvilKnievel89/TechnoMage/issues). Unter Linux
   erscheinen die Meldungen im Terminal, wenn du dort `tm_recomp` im Spielordner startest.
+- **Modern läuft am PC zu langsam:** Beende das Spiel und ergänze in der `TechnoMage.ini`
+  bei den Spielständen unter `[Anzeige]` die Zeilen `Kantenglaettung=0` und
+  `RuhigeTexturen=0`. Eine kleinere Auflösung hilft ebenfalls.
 - **Deinstallieren:** Spielordner und Verknüpfungen löschen. Spielstände und
   Einstellungen liegen getrennt davon in `Gespeicherte Spiele\TechnoMage`, unter Linux in
   `~/.local/share/TechnoMage`.

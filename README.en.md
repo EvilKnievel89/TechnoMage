@@ -10,7 +10,7 @@ If you like, the installer also builds an app for Android phones from it.
 ![The main menu](doku/bilder/hauptmenue.en.jpg)
 
 **No game data is included here.** You need your own copy of TechnoMage.
-Status: version 1.3 for Windows and Linux, now with the app for Android.
+Status: version 1.6 for Windows, Linux and Android.
 
 > **Language:** The installer speaks English, French, German, Italian or Spanish,
 > depending on the language of the system. The game itself is based on a German edition.
@@ -112,9 +112,11 @@ are in German: “Einstellungen” → “Anzeige”, then “Speichern”.
 | Modern (default) | Retro |
 |---|---|
 | ![Game scene in Modern](doku/bilder/spiel-modern.jpg) | ![The same scene in Retro](doku/bilder/spiel-retro.jpg) |
-| Full resolution, widescreen, larger view distance, steady picture, crisp text | Like the original: 640×480 in 4:3 with coarse pixels, no improvements |
+| Full resolution, widescreen, view to the edge of the picture, steady picture, crisp text | Like the original: 640×480 in 4:3 with coarse pixels, no improvements |
 
 The same page has window or fullscreen, resolution, VSync, frame rate and brightness.
+In Modern the landscape reaches the edge of the picture, with characters and objects in
+the distance. Enemies still wake up only as close as in the original. On the PC edges are smoothed too.
 “FPS display” shows frames per second and the time needed per frame at the top.
 Behind the main menu the camera travels through Dreamertown. “Menu background” switches to
 a still picture; on the phone the picture is the default, it is less work for the device.
@@ -177,6 +179,9 @@ to the main menu.
   `Saved Games\TechnoMage\TechnoMage.log`, rewritten on every start. Attach that
   file when you [report a problem](https://github.com/EvilKnievel89/TechnoMage/issues).
   On Linux the messages appear in the terminal if you start `tm_recomp` in the game folder there.
+- **Modern is too slow on your PC:** Quit the game and add the lines `Kantenglaettung=0`
+  and `RuhigeTexturen=0` below `[Anzeige]` in `TechnoMage.ini`, next to the saves.
+  A lower resolution helps too.
 - **Uninstalling:** Delete the game folder and the shortcuts. Saved games and
   settings are kept separately in `Saved Games\TechnoMage`, on Linux in
   `~/.local/share/TechnoMage`.
