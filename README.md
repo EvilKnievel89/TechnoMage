@@ -1,245 +1,268 @@
-**Deutsch** | [English](README.en.md)
+**English** | [Deutsch](README.de.md)
 
-# TechnoMage-Installer
+# TechnoMage Installer
 
-Macht aus der eigenen CD oder Installation von „TechnoMage – Die Rückkehr der
-Ewigkeit“ (Sunflowers, 2000) ein Spiel, das unter heutigem Windows und Linux läuft: hohe
-Auflösung, Breitbild, scharfe Schrift, Gamepad, neue Menüs. Auf Wunsch baut der
-Installer daraus auch eine App für Android-Handys.
+[![Listed on Decomp Buddy](https://decompbuddy.com/badge.svg)](https://decompbuddy.com/games/technomage-die-r-ckkehr-der-ewigkeit-pc-windows)
 
-![Das Hauptmenü](doku/bilder/hauptmenue.jpg)
+Turns your own CD or installation of “TechnoMage – Die Rückkehr der Ewigkeit”
+(TechnoMage: Return of Eternity, Sunflowers, 2000) into a game that runs on
+current Windows and Linux: high resolution, widescreen, crisp text, gamepad, new menus.
+If you like, the installer also builds an app for Android phones from it.
 
-**Hier sind keine Spieldaten enthalten.** Du brauchst dein eigenes TechnoMage.
-Stand: Version 1.6 für Windows, Linux und Android.
+![The main menu](doku/bilder/hauptmenue.en.jpg)
 
-[Für Spieler](#für-spieler) · [Für Entwickler](#für-entwickler) · [Lizenz](#lizenz)
+**No game data is included here.** You need your own copy of TechnoMage.
+Status: version 1.6 for Windows, Linux and Android.
+
+> **Language:** The installer speaks English, French, German, Italian or Spanish,
+> depending on the language of the system. The game itself is based on a German edition.
+> To play it in another language, you also need an image of that retail version, see
+> [Playing in another language](#playing-in-another-language).
+
+[What it adds](#what-the-new-version-adds) · [For players](#for-players) · [For developers](#for-developers) · [AI](#use-of-ai) · [License](#license)
+
+## What the new version adds
+
+- **Native:** no emulator and no CD in the drive. Runs on Windows and Linux, and as an app on Android phones.
+- **60 FPS and more:** runs at 60 FPS and, depending on your screen and computer, at 120, 144 or more. The frame rate can be set, and the game keeps its speed.
+- **New renderer with better performance:** the landscape is prepared when a level loads and then drawn by the graphics card, instead of being calculated again tile by tile for every frame. Only what moves, such as water, is still updated. On a Samsung Galaxy A52s the camera flight behind the main menu runs at 120 instead of about 25 frames per second in version 1.5.
+- **Clear view:** thanks to the new renderer the landscape reaches the edge of the picture instead of fading out after a few tiles.
+- **Widescreen:** 16:9, 21:9 and phone displays, with the status display at the edges of the screen.
+- **High resolution:** runs at the resolution of your screen, for example 1080p or 1440p, with crisp text and smoothed edges on the PC.
+- **Controllers:** Xbox and PlayStation controllers with matching button symbols; keys and buttons can be changed.
+- **New menus:** main menu, pause menu, settings, and saving and loading, all usable with mouse, keyboard or controller.
+- **Five languages:** German, English, French, Italian and Spanish can be switched during the game if you have the matching retail version.
+- **Bugs fixed:** several bugs of the original game are corrected.
+- **Retro mode:** if you prefer the look of the original, switch back to 640×480 at any time.
+
+**Status:** The game is playable, but a complete playthrough from start to finish has not been confirmed yet.
 
 ---
 
-# Für Spieler
+# For players
 
-## Herunterladen
+## Download
 
-**[Zur Download-Seite](https://github.com/EvilKnievel89/TechnoMage/releases)** –
-dort beim neuesten Eintrag unter „Assets“ nur eine Datei laden:
+**[Go to the download page](https://github.com/EvilKnievel89/TechnoMage/releases)**
+and get only one file, listed under “Assets” of the newest entry:
 
 - Windows: **`TechnoMage-Installer-Windows-AMD64.exe`**
 - Linux: **`TechnoMage-Installer-Linux-AMD64.run`**
 
-„Source code“ brauchst du nicht. Es muss nichts weiter installiert werden.
-Der Installer spricht Deutsch, Englisch, Französisch, Italienisch oder Spanisch, je
-nach Sprache des Systems.
+You do not need “Source code”. Nothing else has to be installed.
 
-## Was du brauchst
+## What you need
 
-- **TechnoMage 1.04**, die deutsche Vollversion von der SCREENFUN-CD 03/2004: die
-  CD, ein Image davon (`.iso`, `.bin`/`.cue`, `.img`, `.mdf`) oder eine
-  Installation. Andere Ausgaben werden erkannt und reichen allein nicht aus.
-- **Wenn du hast: Images der Verkaufsversionen** (deutsch, englisch,
-  französisch, italienisch, spanisch). Der Installer holt daraus Ersatz für
-  beschädigte Dateien und die weiteren Sprachen. Ihre kopiergeschützte EXE
-  benutzt er nicht.
-- **Windows 10 oder 11** (64 Bit) und eine Grafikkarte mit OpenGL 3.3. Getestet
-  ist bisher nur Windows 11.
-- **Oder ein neueres Linux** auf einem 64-Bit-PC (x86_64) mit glibc ab 2.38, etwa
-  Debian 13, Ubuntu 24.04 oder Fedora 39, dazu OpenGL 3.3 und ein Desktop mit X11 oder
-  Wayland. Getestet ist bisher nur Debian 13 unter Windows (WSL).
-- **Etwa 2 GB freien Platz** am Ziel (mit allen fünf Sprachen 2,6 GB), während der
-  Installation dazu 0,4 GB auf dem Laufwerk mit dem Temp-Ordner. Mit der App für
-  Android sind es etwa 1,3 GB mehr.
-- **Für die App:** ein Android-Handy ab Android 8 (64 Bit, OpenGL ES 3.0) und einen
-  Controller, siehe [Auf dem Android-Handy](#auf-dem-android-handy).
+- **TechnoMage 1.04**, the German full version from the SCREENFUN CD 03/2004: the
+  CD, an image of it (`.iso`, `.bin`/`.cue`, `.img`, `.mdf`) or an installation.
+  Other editions are detected and are not enough on their own.
+- **For English, French, Italian or Spanish: an image of that retail version**. The
+  installer takes its text and speech. Retail versions (the German one too) also
+  provide replacements for damaged files. Their copy-protected EXE is not used.
+- **Windows 10 or 11** (64-bit) and a graphics card with OpenGL 3.3. So far only
+  Windows 11 has been tested.
+- **Or a recent Linux** on a 64-bit PC (x86_64) with glibc 2.38 or newer, such as Debian 13,
+  Ubuntu 24.04 or Fedora 39, with OpenGL 3.3 and an X11 or Wayland desktop. So far only
+  Debian 13 on Windows (WSL) has been tested.
+- **About 2 GB of free space** at the destination (2.6 GB with all five languages), plus
+  0.4 GB on the drive with the temp folder during installation. The Android app needs
+  about 1.3 GB more.
+- **For the app:** an Android phone with Android 8 or newer (64-bit, OpenGL ES 3.0) and a
+  controller, see [On an Android phone](#on-an-android-phone).
 
-## Installieren
+## Installing
 
-1. **Installer starten.**
-   - Windows: `TechnoMage-Installer-Windows-AMD64.exe`. Die Datei ist nicht
-     signiert, Windows kann deshalb beim ersten Start warnen. Die Prüfsumme
-     (SHA-256) steht auf der Download-Seite.
-   - Linux: im Terminal `sh TechnoMage-Installer-Linux-AMD64.run`, ohne `sudo`.
-     Oder die Datei in den Eigenschaften ausführbar machen und als Programm
-     ausführen.
-2. **Quelle wählen:** „CD-Image …“ oder „Ordner oder CD …“, oder die Datei bzw.
-   den Ordner auf das Fenster ziehen. Eine eingelegte oder eingebundene CD findet
-   der Installer selbst. Ein Haken zeigt, dass die Ausgabe passt.
-   Hast du mehrere Images, lege sie in einen Ordner und wähle den Ordner: Der
-   Installer findet die SCREENFUN-CD anhand der Prüfsumme und nimmt aus den anderen,
-   was fehlt oder beschädigt ist, dazu die weiteren Sprachen.
-3. **Ziel wählen** und ankreuzen, was du möchtest: „Spiel für diesen PC“, „App für
-   Android-Handys (APK)“ oder beides. Dann „Installieren“ drücken; ist nur die App
-   angekreuzt, heißt der Knopf „App bauen“.
-4. **Warten.** Der Code des Spiels wird auf deinem Rechner übersetzt. Auf dem
-   Entwicklungsrechner dauert das 2 bis 3 Minuten, mit der App bis zu 5. Ältere Rechner brauchen länger.
-5. **Spielen:** über die Verknüpfung auf dem Desktop oder im Startmenü bzw.
-   Anwendungsmenü.
+1. **Start the installer.**
+   - Windows: `TechnoMage-Installer-Windows-AMD64.exe`. The file is not signed,
+     so Windows may show a warning on first start. The checksum (SHA-256) is on
+     the download page.
+   - Linux: run `sh TechnoMage-Installer-Linux-AMD64.run` in a terminal, without
+     `sudo`. Or make the file executable in its properties and run it as a program.
+2. **Choose the source:** “CD image …” or “Folder or CD …”, or drag the file or
+   folder onto the window. The installer finds an inserted or mounted CD by itself.
+   A check mark shows that the edition fits.
+   If you have several images, put them into one folder and choose that folder: the
+   installer finds the SCREENFUN CD by its checksum and takes whatever is missing or
+   damaged from the others, plus the other languages.
+3. **Choose the destination** and tick what you want: “Game for this PC”, “App for
+   Android phones (APK)” or both. Then press “Install”; if only the app is ticked, the
+   button reads “Build app”.
+4. **Wait.** The game's code is translated on your computer. This takes 2 to
+   3 minutes on the development machine, up to 5 with the app. Older computers need longer.
+5. **Play:** use the shortcut on the desktop or in the Start or application menu.
 
-| Quelle und Ziel wählen | Installation läuft |
+| Choosing source and destination | Installation in progress |
 |---|---|
-| ![Installer: Quelle und Ziel wählen](doku/bilder/installer-auswahl.jpg) | ![Installer: Fortschritt](doku/bilder/installer-fortschritt.jpg) |
+| ![Installer: choosing source and destination](doku/bilder/installer-auswahl.en.jpg) | ![Installer: progress](doku/bilder/installer-fortschritt.en.jpg) |
 
-CD, Image oder Originalordner werden nur gelesen, nie verändert.
+The CD, image or original folder is only read, never changed.
 
-## Auf dem Android-Handy
+## On an Android phone
 
-![Das Pausemenü auf dem Handy](doku/bilder/handy.jpg)
+![The pause menu on the phone](doku/bilder/handy.en.jpg)
 
-1. **App bauen:** im Installer „App für Android-Handys (APK)“ ankreuzen. Am Ende liegt
-   `TechnoMage-Android.apk` im Zielordner, je nach Sprachen 1 bis 1,3 GB groß.
-2. **Aufs Handy kopieren**, etwa per USB-Kabel, und dort in der Dateiverwaltung
-   antippen. Android fragt, ob Apps aus dieser Quelle installiert werden dürfen.
-3. **Controller verbinden** und starten. Die Menüs lassen sich auch antippen, zum Spielen
-   brauchst du den Controller; Tasten auf dem Bildschirm gibt es nicht.
+1. **Build the app:** tick “App for Android phones (APK)” in the installer. At the end the destination folder
+   contains `TechnoMage-Android.apk`, 1 to 1.3 GB in size depending on the languages.
+2. **Copy it to the phone**, for example with a USB cable, and tap it in the file manager.
+   Android asks whether apps from this source may be installed.
+3. **Connect a controller** and start. You can also tap the menus, but to play you need the
+   controller; there are no on-screen buttons.
 
-Unter „Einstellungen“ → „Anzeige“ gibt es auf dem Handy eigene Punkte: Renderauflösung,
-Akku und Temperaturen im Bild und die Helligkeit des Bildschirms. Bei FPS stehen die
-Bildraten deines Handys zur Wahl, etwa 60, 90 und 120. Höhere Werte brauchen mehr Strom.
-VSync ist auf dem Handy immer an und steht dort nicht zur Wahl.
+On the phone “Settings” → “Display” has entries of its own: render resolution, battery and
+temperatures on screen, and the brightness of the display. FPS offers the refresh rates of
+your phone, such as 60, 90 and 120. Higher values use more power. VSync is always on there
+and not offered as a setting.
 
-**Die APK enthält das ganze Spiel aus deiner CD. Sie ist nur für dich, gib sie nicht
-weiter.** Getestet ist sie auf dem Nothing Phone (2) und dem Samsung Galaxy A52s.
+**The APK contains the whole game from your CD. It is only for you, do not pass it on.**
+It has been tested on the Nothing Phone (2) and the Samsung Galaxy A52s.
 
-**Neue Version der App:** wieder mit dem Installer bauen, auf demselben Rechner, und
-darüber installieren. Einstellungen und Spielstände bleiben. Eine APK von einem anderen
-Rechner nimmt das Handy nicht als Update an, weil sie mit einem anderen Schlüssel
-signiert ist. **Deinstallierst du die App, sind auch ihre Spielstände weg.**
+**New version of the app:** build it with the installer again, on the same computer, and
+install it over the old one. Settings and saved games are kept. The phone does not accept
+an APK from another computer as an update because it is signed with a different key.
+**If you uninstall the app, its saved games are gone too.**
 
-## Modern oder Retro
+## Modern or Retro
 
-Unter „Einstellungen“ → „Anzeige“ wechselst du die Grafik, auch mitten im Spiel.
-Änderungen gelten nach „Speichern“, ohne Neustart.
+Switch the graphics under “Settings” → “Display”, even in the middle of the game.
+Changes apply after “Save”, without a restart. Without the English version the menus
+are in German: “Einstellungen” → “Anzeige”, then “Speichern”.
 
-| Modern (Vorgabe) | Retro |
+| Modern (default) | Retro |
 |---|---|
-| ![Spielszene in Modern](doku/bilder/spiel-modern.jpg) | ![Dieselbe Szene in Retro](doku/bilder/spiel-retro.jpg) |
-| Volle Auflösung, Breitbild, Sicht bis zum Bildrand, ruhiges Bild, scharfe Schrift | Wie das Original: 640×480 in 4:3 mit groben Bildpunkten, ohne Verbesserungen |
+| ![Game scene in Modern](doku/bilder/spiel-modern.jpg) | ![The same scene in Retro](doku/bilder/spiel-retro.jpg) |
+| Full resolution, widescreen, view to the edge of the picture, steady picture, crisp text | Like the original: 640×480 in 4:3 with coarse pixels, no improvements |
 
-Dort stehen auch Fenster oder Vollbild, Auflösung, VSync, Bildrate und Helligkeit.
-In Modern ist die Landschaft bis zum Bildrand zu sehen, mit Figuren und Gegenständen in der
-Ferne. Gegner wachen trotzdem erst so nah auf wie im Original. Am PC sind dazu die Kanten geglättet.
-„FPS-Anzeige“ blendet oben die Bilder pro Sekunde und die Rechenzeit je Bild ein.
-Hinter dem Hauptmenü fährt die Kamera durch Dreamertown. Mit „Menühintergrund“ stellst
-du auf ein festes Bild um; auf dem Handy ist das Bild die Vorgabe, dort hat es weniger zu rechnen.
-Vor dem gewählten Eintrag dreht sich der Dolch aus dem alten Hauptmenü. Soll sein Stahl so
-dunkel sein wie damals, ändere in der `TechnoMage.ini` bei den Spielständen `MenueDolch=Hell`
-in `MenueDolch=Original`.
+The same page has window or fullscreen, resolution, VSync, frame rate and brightness.
+In Modern the landscape reaches the edge of the picture, with characters and objects in
+the distance. Enemies still wake up only as close as in the original. On the PC edges are smoothed too.
+“FPS display” shows frames per second and the time needed per frame at the top.
+Behind the main menu the camera travels through Dreamertown. “Menu background” switches to
+a still picture; on the phone the picture is the default, it is less work for the device.
+The dagger from the old main menu turns in front of the selected entry. If you want its
+steel as dark as it was then, change `MenueDolch=Hell` to `MenueDolch=Original` in
+`TechnoMage.ini`, next to the saves.
 
-![Einstellungen: Seite „Anzeige“](doku/bilder/einstellungen-anzeige.jpg)
+![Settings: the “Display” page](doku/bilder/einstellungen-anzeige.en.jpg)
 
-## In einer anderen Sprache spielen
+## Playing in another language
 
-War beim Installieren die englische, französische, italienische oder spanische
-Verkaufsversion dabei, startet das Spiel in der Sprache des Systems. Gehört die nicht
-dazu, startet es auf Englisch, ohne Englisch auf Deutsch. Umstellen kannst du sie
-unter „Einstellungen“ → „Spiel“, auch mitten im Spiel: Menüs, Texte und
-Sprachausgabe wechseln sofort. Wer das Spiel schon mit einer älteren Version
-gestartet hat, behält die bisherige Sprache.
+If the English, French, Italian or Spanish retail version was among the images when
+installing, the game starts in the language of the system. If that one is not installed,
+it starts in English, or in German without the English version. You can change it under
+“Settings” → “Game” → “Language” (German: “Einstellungen” → “Spiel” → “Sprache”).
+This also works in the middle of the game: menus, texts and voices change immediately.
+If you have already started an older version of the game, it keeps its language.
 
-Französisch und Spanisch sind noch nicht mit echten CDs getestet, nur mit
-nachgebauten Images. Wenn du eine davon hast, sind Rückmeldungen willkommen.
+French and Spanish have not been tested with real CDs yet, only with recreated
+images. If you own one of them, feedback is welcome.
 
-## Steuerung
+## Controls
 
-Tasten und Knöpfe lassen sich unter „Einstellungen“ → „Steuerung“ ändern, die des
-Controllers, während er benutzt wird. Sticks und Steuerkreuz sind fest. Das Spiel zeigt die passenden Tasten oder Knöpfe an
-und wechselt von selbst zwischen Tastatur, Xbox und PlayStation.
+Keys and buttons can be changed under “Settings” → “Controls” (German: “Einstellungen” → “Steuerung”),
+those of the controller while it is in use. Sticks and D-pad are fixed. The game shows the matching keys or buttons and
+switches between keyboard, Xbox and PlayStation by itself.
 
-| Aktion | Tastatur und Maus | Xbox | PlayStation |
+| Action | Keyboard and mouse | Xbox | PlayStation |
 |---|---|---|---|
-| Laufen | Pfeiltasten oder rechte Maustaste halten | linker Stick, Steuerkreuz | linker Stick, Steuerkreuz |
-| Aktion | Strg links, linke Maustaste | X | Quadrat |
-| Springen | Alt links, mittlere Maustaste | A | Kreuz |
-| Zauberspruch | C | B | Kreis |
-| Werkzeug | V | Y | Dreieck |
-| Kamera drehen | Y / X, Bild auf / ab, Mausrad | rechter Stick, LB / RB | rechter Stick, L1 / R1 |
-| Rucksack | I | Back | Create |
-| Karte | M, Tab | LT | L2 |
-| Questlog | Q | RT | R2 |
-| Pausemenü | Esc | Start | Options |
-| Speichern und Laden | F11 oder im Pausemenü | im Pausemenü | im Pausemenü |
+| Walk | arrow keys, or hold the right mouse button | left stick, D-pad | left stick, D-pad |
+| Action | left Ctrl, left mouse button | X | Square |
+| Jump | left Alt, middle mouse button | A | Cross |
+| Spell | C | B | Circle |
+| Tool | V | Y | Triangle |
+| Turn camera | Z / X (Y / X on German keyboards), Page Up / Down, mouse wheel | right stick, LB / RB | right stick, L1 / R1 |
+| Backpack | I | Back | Create |
+| Map | M, Tab | LT | L2 |
+| Quest log | Q | RT | R2 |
+| Pause menu | Esc | Start | Options |
+| Save and load | F11 or in the pause menu | in the pause menu | in the pause menu |
 
-| Belegung für Tastatur und Maus | Belegung für den Controller (hier Xbox) |
+| Bindings for keyboard and mouse (German keyboard, so Y instead of Z) | Bindings for the controller (Xbox shown) |
 |---|---|
-| ![Einstellungen: Seite „Steuerung“ mit Tastatur und Maus](doku/bilder/steuerung-tastatur.jpg) | ![Einstellungen: Seite „Steuerung“ mit Xbox-Controller](doku/bilder/steuerung-xbox.jpg) |
+| ![Settings: the “Controls” page with keyboard and mouse](doku/bilder/steuerung-tastatur.en.jpg) | ![Settings: the “Controls” page with an Xbox controller](doku/bilder/steuerung-xbox.en.jpg) |
 
-Das Pausemenü:
+The pause menu:
 
-![Das Pausemenü](doku/bilder/pausemenue.jpg)
+![The pause menu](doku/bilder/pausemenue.en.jpg)
 
-## Wenn etwas nicht klappt
+The pause menu reads, from top to bottom: resume, save and load, settings, back
+to the main menu.
 
-- **Der Installer fragt nach einer zweiten Quelle:** Jede Datei wird gegen eine
-  Prüfsumme geprüft. Ist etwas beschädigt oder fehlt es (manche Images haben
-  Lesefehler), gib eine zweite CD, ein Image oder eine Installation an. Nur die
-  betroffenen Dateien kommen dann von dort.
-- **Das Spiel startet nicht oder macht Fehler:** Meldungen stehen in
-  `Gespeicherte Spiele\TechnoMage\TechnoMage.log`, bei jedem Start neu. Hänge die
-  Datei an, wenn du ein
-  [Problem meldest](https://github.com/EvilKnievel89/TechnoMage/issues). Unter Linux
-  erscheinen die Meldungen im Terminal, wenn du dort `tm_recomp` im Spielordner startest.
-- **Modern läuft am PC zu langsam:** Beende das Spiel und ergänze in der `TechnoMage.ini`
-  bei den Spielständen unter `[Anzeige]` die Zeilen `Kantenglaettung=0` und
-  `RuhigeTexturen=0`. Eine kleinere Auflösung hilft ebenfalls.
-- **Deinstallieren:** Spielordner und Verknüpfungen löschen. Spielstände und
-  Einstellungen liegen getrennt davon in `Gespeicherte Spiele\TechnoMage`, unter Linux in
+## If something goes wrong
+
+- **The installer asks for a second source:** Every file is checked against a
+  checksum. If something is damaged or missing (some images have read errors),
+  provide a second CD, image or installation. Only the affected files are then
+  taken from there.
+- **The game does not start or misbehaves:** Messages are in
+  `Saved Games\TechnoMage\TechnoMage.log`, rewritten on every start. Attach that
+  file when you [report a problem](https://github.com/EvilKnievel89/TechnoMage/issues).
+  On Linux the messages appear in the terminal if you start `tm_recomp` in the game folder there.
+- **Modern is too slow on your PC:** Quit the game and add the lines `Kantenglaettung=0`
+  and `RuhigeTexturen=0` below `[Anzeige]` in `TechnoMage.ini`, next to the saves.
+  A lower resolution helps too.
+- **Uninstalling:** Delete the game folder and the shortcuts. Saved games and
+  settings are kept separately in `Saved Games\TechnoMage`, on Linux in
   `~/.local/share/TechnoMage`.
 
 ---
 
-# Für Entwickler
+# For developers
 
-## So funktioniert es
+## How it works
 
-Das Spiel wird statisch rekompiliert: Der Konverter liest die eigene
-`TechnoMage.exe`, übersetzt ihren Maschinencode mit
-[pcrecomp](https://github.com/sp00nznet/pcrecomp) nach C und baut daraus auf dem
-Rechner des Spielers die `spielcode.dll`. Das Hauptprogramm `tm_recomp.exe` ist
-fertig dabei, enthält keinen Code des Spiels und stellt Grafik, Ton, Eingabe und
-Menüs bereit.
+The game is statically recompiled: the converter reads the user's own
+`TechnoMage.exe`, translates its machine code to C with
+[pcrecomp](https://github.com/sp00nznet/pcrecomp) and builds `spielcode.dll`
+(“game code”) from it on the player's computer. The main program `tm_recomp.exe`
+comes prebuilt, contains no code from the game and provides graphics, sound,
+input and menus.
 
-Ablauf: Prüfsummen prüfen → Dateien kopieren → Menübilder und Schriften aus den
-Spieldateien erzeugen → `TechnoMage.exe` entpacken und nach C übersetzen →
-`spielcode.dll` bauen. Unter Linux heißt sie `spielcode.so`; das Hauptprogramm ist
-dort ein 64-Bit-Programm (pcrecomps Laufzeit `win32hle`).
+Steps: verify checksums → copy files → create menu images and fonts from the game
+files → unpack `TechnoMage.exe` and translate it to C → build `spielcode.dll`.
+On Linux it is called `spielcode.so`, and the main program is a 64-bit program there
+(pcrecomp's `win32hle` runtime).
 
-Für Android liegt dem Installer eine App-Hülle ohne Spielcode und Spieldaten bei.
-Der Konverter übersetzt den Spielcode ein zweites Mal (arm64), packt ihn mit den
-Spieldaten in die Hülle und signiert die APK mit einem eigenen Schlüssel. Der liegt bei
-den Spielständen (`Android-Schluessel.json`); ohne ihn nimmt das Handy eine neu gebaute
-APK nicht als Update an. Die App liest die Daten direkt aus der APK. Passt nicht alles
-unter 2 GB, fallen Sprachen weg.
+For Android the installer includes an app shell without game code or game data. The
+converter compiles the game code a second time (arm64), packs it into the shell together
+with the game data and signs the APK with a key of its own. The key is stored with the
+saved games (`Android-Schluessel.json`); without it the phone will not accept a rebuilt
+APK as an update. The app reads the data straight from the APK. If everything does not
+fit below 2 GB, languages are left out.
 
-## Aufbau
+Source comments are in German.
 
-| Ordner | Inhalt |
+## Layout
+
+| Folder | Contents |
 |---|---|
-| `src/host` | Hauptprogramm: Grafik, Ton, Eingabe, Menüs |
-| `src/getrennt` | Schnittstelle zwischen Hauptprogramm und Spielcode |
-| `src/host/lin`, `src/getrennt/linux` | die Teile davon nur für Linux |
-| `android` | Manifest, Java-Teil und Stil der App für Android |
-| `src/setup` | das Installationsprogramm (Fenster und Entpacker) für Windows |
-| `src/setup/linux` | dasselbe für Linux: Startskript und Fenster (Python, SDL2) |
-| `konverter` | der Konverter (Python), den der Installer unsichtbar startet |
-| `konverter/katalog` | Adressen der Funktionen in der `TechnoMage.exe`, Namen und Prüfsummen der Spieldateien und der Dateien für weitere Sprachen |
-| `konverter/bilder` | Hintergrundbild (mit KI erzeugt) und Menüschrift |
-| `konverter/schriften` | freie Schriften, unter Linux statt Tahoma, Verdana und Impact |
-| `pcrecomp` | benötigte Teile von pcrecomp |
-| `Lizenzen` | Lizenzen fremder Bestandteile |
-| `doku/bilder` | Bilder für diese Seite |
+| `src/host` | main program: graphics, sound, input, menus |
+| `src/getrennt` | interface between main program and game code |
+| `src/host/lin`, `src/getrennt/linux` | the Linux-only parts of these |
+| `android` | manifest, Java part and style of the Android app |
+| `src/setup` | the installer for Windows (window and unpacker) |
+| `src/setup/linux` | the same for Linux: start script and window (Python, SDL2) |
+| `konverter` | the converter (Python), started invisibly by the installer |
+| `konverter/katalog` | addresses of the functions in `TechnoMage.exe`, names and checksums of the game files and the files for other languages |
+| `konverter/bilder` | background image (AI-generated) and menu font |
+| `konverter/schriften` | free fonts, used on Linux in place of Tahoma, Verdana and Impact |
+| `pcrecomp` | the required parts of pcrecomp |
+| `Lizenzen` | licenses of third-party components |
+| `doku/bilder` | images for this page |
 
-## Selbst bauen
+## Building it yourself
 
-### App-Hülle für Android
+### App shell for Android
 
-Beide Installer brauchen `build/android/huelle.apk`. Gebaut wird sie unter Windows mit dem
-Android-SDK (`build-tools`, `platforms`, `cmake`, NDK r28c), einem JDK ab 17 und diesen
-Ordnern, zusätzlich zu denen unter „Windows“ und `werkzeuge/linux/wine-include` von „Linux“:
+Both installers need `build/android/huelle.apk`. It is built on Windows with the Android
+SDK (`build-tools`, `platforms`, `cmake`, NDK r28c), a JDK 17 or newer and these folders, in
+addition to those under “Windows” and `werkzeuge/linux/wine-include` from “Linux”:
 
-| Pfad | Inhalt |
+| Path | Contents |
 |---|---|
 | `werkzeuge/android/download` | `SDL2-2.32.10.tar.gz`, `openal-soft-1.25.2.tar.bz2`, `ffmpeg-7.1.3.tar.xz` |
-| `werkzeuge/android/arm64` | baut `bibliotheken_android.sh` daraus (einmal, in Git Bash) |
+| `werkzeuge/android/arm64` | built from these by `bibliotheken_android.sh` (once, in Git Bash) |
 
-`ANDROID_SDK_ROOT` und `JAVA_HOME` zeigen auf SDK und JDK:
+`ANDROID_SDK_ROOT` and `JAVA_HOME` point to the SDK and the JDK:
 
 ```powershell
 python paket_android.py
@@ -247,73 +270,83 @@ python paket_android.py
 
 ### Windows
 
-Nötig sind Visual Studio 2022 oder neuer (C++ für x86, CMake), Python 3.14
-(64 Bit, von python.org) und dieser Ordner `werkzeuge` (nicht im Repository):
+You need Visual Studio 2022 or newer (C++ for x86, CMake), Python 3.14 (64-bit,
+from python.org) and this `werkzeuge` (“tools”) folder, which is not in the
+repository:
 
-| Pfad | Inhalt |
+| Path | Contents |
 |---|---|
 | `werkzeuge/zig` | Zig 0.17.1, `x86_64-windows` |
 | `werkzeuge/python-pakete` | `pip install --target werkzeuge/python-pakete capstone==5.0.9 pefile==2024.8.26 pillow==13.0.0` |
-| `werkzeuge/bibliotheken/SDL2` | aus `SDL2-devel-2.32.10-VC`: `include`, `LICENSE.txt`, `lib/x86` |
-| `werkzeuge/bibliotheken/openal` | aus `openal-soft-1.25.2-bin`: `include`, `COPYING`, `LICENSE-pffft`, `bin/Win32/soft_oal.dll` als `bin/soft_oal.dll` |
-| `werkzeuge/bibliotheken/khronos` | `GL/glcorearb.h`, `GL/wglext.h`, `KHR/khrplatform.h` von khronos.org |
+| `werkzeuge/bibliotheken/SDL2` | from `SDL2-devel-2.32.10-VC`: `include`, `LICENSE.txt`, `lib/x86` |
+| `werkzeuge/bibliotheken/openal` | from `openal-soft-1.25.2-bin`: `include`, `COPYING`, `LICENSE-pffft`, `bin/Win32/soft_oal.dll` as `bin/soft_oal.dll` |
+| `werkzeuge/bibliotheken/khronos` | `GL/glcorearb.h`, `GL/wglext.h`, `KHR/khrplatform.h` from khronos.org |
 
 ```powershell
 python paket.py
 ```
 
-Ergebnis ist `TechnoMage-Installer-Windows-AMD64.exe`. Konverter, Python und Zig hängen gepackt
-an der Datei und werden beim Start in den Temp-Ordner entpackt. Die Sprache folgt
-Windows; `--sprache de|en|fr|it|es` wählt sie fest. Die Texte auf Französisch,
-Italienisch und Spanisch stehen in `src/setup/texte.h` und `konverter/texte.py`;
-`python konverter/pruefe_texte.py` prüft, ob welche fehlen.
+The result is `TechnoMage-Installer-Windows-AMD64.exe`. The converter, Python and Zig are
+attached to the file in compressed form and unpacked to the temp folder on start.
+The language follows Windows; `--sprache de|en|fr|it|es` sets it.
+The French, Italian and Spanish texts are in `src/setup/texte.h` and
+`konverter/texte.py`; `python konverter/pruefe_texte.py` checks for missing ones.
 
 ### Linux
 
-Gebaut wird unter Debian 13 (auch im WSL) mit `build-essential cmake ninja-build nasm
-pkg-config dpkg-dev libsdl2-dev libopenal-dev`. Zu `werkzeuge/python-pakete` und
-`werkzeuge/bibliotheken/khronos` von oben kommen:
+Build on Debian 13 (WSL works too) with `build-essential cmake ninja-build nasm pkg-config
+dpkg-dev libsdl2-dev libopenal-dev`. In addition to `werkzeuge/python-pakete` and
+`werkzeuge/bibliotheken/khronos` from above you need:
 
-| Pfad | Inhalt |
+| Path | Contents |
 |---|---|
-| `werkzeuge/linux/download` | `zig-x86_64-linux-0.17.1.tar.xz`, `cpython-3.14.*-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz` (python-build-standalone), `SDL2-2.32.10.tar.gz`, die Linux-Wheels von `pillow==13.0.0` und `capstone==5.0.9`, `DejaVuSerifCondensed.ttf` |
-| `werkzeuge/linux/wine-include` | `include/windows` von Wine 10.0 (nur Header zum Bauen) |
+| `werkzeuge/linux/download` | `zig-x86_64-linux-0.17.1.tar.xz`, `cpython-3.14.*-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz` (python-build-standalone), `SDL2-2.32.10.tar.gz`, the Linux wheels of `pillow==13.0.0` and `capstone==5.0.9`, `DejaVuSerifCondensed.ttf` |
+| `werkzeuge/linux/wine-include` | `include/windows` of Wine 10.0 (headers for building only) |
 
 ```sh
 python3 paket_linux.py
 ```
 
-Ergebnis ist `TechnoMage-Installer-Linux-AMD64.run`: ein Shellskript mit angehängtem Archiv. Es
-entpackt sich nach `~/.cache` und räumt beim Beenden auf. ffmpeg (nur Bink) lädt und baut
-`bibliotheken_linux.sh` beim ersten Mal aus dem Debian-Quellpaket. Texte nur für Linux
-stehen in `src/setup/linux/fenster.py`.
+The result is `TechnoMage-Installer-Linux-AMD64.run`, a shell script with an archive attached. It unpacks
+itself to `~/.cache` and cleans up when it ends. On the first run `bibliotheken_linux.sh`
+downloads the Debian source package of ffmpeg and builds it (Bink only). Texts used only on
+Linux are in `src/setup/linux/fenster.py`.
 
-## Konverter ohne Fenster
+## Converter without a window
 
 ```powershell
-python konverter/konverter.py QUELLE --zweite QUELLE --ziel ORDNER
+python konverter/konverter.py SOURCE --zweite SOURCE --ziel FOLDER
 ```
 
-`QUELLE` darf auch ein Ordner mit mehreren Images sein. `--zweite` ist nur bei
-beschädigten Quellen nötig, `--pruefen` prüft nur, `--android` baut dazu die
-APK, `--nur-android` nur die APK.
-`--sprache de|en|fr|it|es` gilt auch hier. Unter Linux geht das auch mit dem fertigen
-Installer, etwa auf einem Rechner ohne Desktop:
+`SOURCE` may also be a folder with several images. `--zweite` (second source) is only
+needed for damaged sources, `--ziel` is the
+destination, `--pruefen` only checks, `--android` also builds the
+APK, `--nur-android` builds only the APK. `--sprache de|en|fr|it|es` works here too. On Linux
+the finished installer can do this as well, for example on a computer without a desktop:
 
 ```sh
-sh TechnoMage-Installer-Linux-AMD64.run --konsole QUELLE --ziel ORDNER
+sh TechnoMage-Installer-Linux-AMD64.run --konsole SOURCE --ziel FOLDER
 ```
 
 ---
 
-# Lizenz
+# Use of AI
 
-Der eigene Code steht unter der [MIT-Lizenz](LICENSE). Fremde Bestandteile
-behalten ihre Lizenzen, siehe [Lizenzen/UEBERSICHT.txt](Lizenzen/UEBERSICHT.txt).
-TechnoMage selbst gehört seinen Rechteinhabern und ist nicht enthalten. Das gilt
-auch für die auf den Bildern gezeigten Spielinhalte.
+The code of this project was written with AI: Claude (Anthropic) in Claude Code, directed and tested by EvilKnievel89.
+The background picture of the main menu is AI-generated as well, and the texts of the new menus and
+the installer were written and translated with AI. Characters, worlds, dialogues, music and voices come unchanged
+from your own copy of TechnoMage.
 
-# Dank
+---
 
-pcrecomp und gunman von sp00nz; TechnoMageRecomp von GameRecomp, aus dem die
-Entpacker für EXE und Installationsarchiv übertragen sind.
+# License
+
+The project's own code is under the [MIT License](LICENSE). Third-party components
+keep their licenses, see [Lizenzen/UEBERSICHT.txt](Lizenzen/UEBERSICHT.txt) (in
+German). TechnoMage itself belongs to its rights holders and is not included. This
+also applies to the game content shown in the images.
+
+# Thanks
+
+pcrecomp and gunman by sp00nz; TechnoMageRecomp by GameRecomp, from which the
+unpackers for the EXE and the installation archive were ported.

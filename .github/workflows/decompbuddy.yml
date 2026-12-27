@@ -1,0 +1,19 @@
+# Meldet ein neues Release an Decomp Buddy, damit der Eintrag dort bald aktualisiert wird.
+# Gesendet wird nur die Adresse dieses Repositorys. Anleitung: https://decompbuddy.com/developers
+# Von Hand: Actions -> Decomp Buddy -> Run workflow
+name: Decomp Buddy
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  melden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tell Decomp Buddy
+        run: curl -fsS -X POST https://tanookistudios.com/api/decomp-ping -d "repo=https://github.com/${{ github.repository }}" || true
