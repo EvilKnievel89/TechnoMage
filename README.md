@@ -12,7 +12,7 @@ If you like, the installer also builds an app for Android phones from it.
 ![The main menu](doku/bilder/hauptmenue.en.jpg)
 
 **No game data is included here.** You need your own copy of TechnoMage.
-Status: version 1.6 for Windows, Linux and Android.
+Status: version 1.7 for Windows, Linux and Android.
 
 > **Android:** The app has no on-screen controls. You need a controller to play; only the menus can be tapped.
 
@@ -147,6 +147,11 @@ steel as dark as it was then, change `MenueDolch=Hell` to `MenueDolch=Original` 
 
 ![Settings: the “Display” page](doku/bilder/einstellungen-anzeige.en.jpg)
 
+Besides the language, the “Game” page has these settings:
+
+- **Blood effects:** None, Original or More. A small cloud on hits remains even with “None”.
+- **Startup videos:** With “Off” the game skips the logo videos and starts straight in the main menu. The intro at “New game” and the story videos still play.
+
 ## Playing in another language
 
 If the English, French, Italian or Spanish retail version was among the images when
@@ -196,6 +201,7 @@ to the main menu.
   checksum. If something is damaged or missing (some images have read errors),
   provide a second CD, image or installation. Only the affected files are then
   taken from there.
+- **Which version do I have?** From 1.7 on it is shown in small print at the bottom right, below the logo in the main menu.
 - **The game does not start or misbehaves:** Messages are in
   `Saved Games\TechnoMage\TechnoMage.log`, rewritten on every start. Attach that
   file when you [report a problem](https://github.com/EvilKnievel89/TechnoMage/issues).

@@ -12,7 +12,7 @@ Installer daraus auch eine App für Android-Handys.
 ![Das Hauptmenü](doku/bilder/hauptmenue.jpg)
 
 **Hier sind keine Spieldaten enthalten.** Du brauchst dein eigenes TechnoMage.
-Stand: Version 1.6 für Windows, Linux und Android.
+Stand: Version 1.7 für Windows, Linux und Android.
 
 > **Android:** Die App hat keine Steuerung auf dem Bildschirm. Zum Spielen brauchst du einen Controller, nur die Menüs lassen sich antippen.
 
@@ -146,6 +146,11 @@ in `MenueDolch=Original`.
 
 ![Einstellungen: Seite „Anzeige“](doku/bilder/einstellungen-anzeige.jpg)
 
+Auf der Seite „Spiel“ stellst du außer der Sprache noch ein:
+
+- **Bluteffekte:** Keine, Original oder Mehr. Eine kleine Wolke bei Treffern bleibt auch bei „Keine“.
+- **Startvideos:** Mit „Aus“ startet das Spiel ohne die Logo-Videos direkt ins Hauptmenü. Das Intro bei „Neues Spiel“ und die Zwischenfilme laufen weiter.
+
 ## In einer anderen Sprache spielen
 
 War beim Installieren die englische, französische, italienische oder spanische
@@ -192,6 +197,7 @@ Das Pausemenü:
   Prüfsumme geprüft. Ist etwas beschädigt oder fehlt es (manche Images haben
   Lesefehler), gib eine zweite CD, ein Image oder eine Installation an. Nur die
   betroffenen Dateien kommen dann von dort.
+- **Welche Version habe ich?** Ab 1.7 steht sie klein rechts unter dem Logo im Hauptmenü.
 - **Das Spiel startet nicht oder macht Fehler:** Meldungen stehen in
   `Gespeicherte Spiele\TechnoMage\TechnoMage.log`, bei jedem Start neu. Hänge die
   Datei an, wenn du ein
