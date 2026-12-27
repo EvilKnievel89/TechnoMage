@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "grafik.h"
+#include "boden.h"
 #include "display.h"
 #include "dx7.h"
 #include "persp.h"
@@ -53,11 +54,13 @@ static void load_quality(void) {
     tm_persp_on = tm_persp_arg >= 0 ? tm_persp_arg : improve("Perspektive", "TM_PERSPEKTIVE");
     tm_dx7_tile_clamp = improve("Kachelkanten", "TM_KACHELKANTEN");
     tm_dx7_tex_filter = getenv("TM_TEXTURFILTER") ? atoi(getenv("TM_TEXTURFILTER")) != 0 : ini_int("Texturfilter", 1) != 0;
+    tm_dx7_depth = improve("GenaueTiefe", "TM_TIEFE");
+    tm_boden_init(improve("NeuerBoden", "TM_BODEN"));
     tm_steady_init(improve("RuhigeEcken", "TM_RUHIGE_ECKEN"));
     tm_texrep_on = !g_run.retro;
     tm_dx7_pixels = g_run.retro;
-    fprintf(stderr, "[grafik] %s, Perspektive %s, Kachelkanten %s, Texturfilter %s, HD-Schrift %s\n",
-            g_run.retro ? "Retro" : "Modern", tm_persp_on ? "an" : "aus", tm_dx7_tile_clamp ? "an" : "aus",
+    fprintf(stderr, "[grafik] %s, Perspektive %s, Kachelkanten %s, Tiefe %s, Texturfilter %s, HD-Schrift %s\n",
+            g_run.retro ? "Retro" : "Modern", tm_persp_on ? "an" : "aus", tm_dx7_tile_clamp ? "an" : "aus", tm_dx7_depth ? "genau" : "alt",
             tm_dx7_tex_filter ? "an" : "aus", tm_texrep_on ? "an" : "aus");
 }
 
@@ -107,6 +110,8 @@ void tm_grafik_save(const tm_grafik_set* s) {
         ini_put("Perspektive", "1");
         ini_put("RuhigeEcken", "1");
         ini_put("Kachelkanten", "1");
+        ini_put("GenaueTiefe", "1");
+        ini_put("NeuerBoden", "1");
         ini_put("Texturfilter", "1");
         ini_put("HUD", "Rand");
         ini_put("Sichtweite", "");

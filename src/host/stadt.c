@@ -33,6 +33,7 @@
 #include "settings.h"
 #include "stadt.h"
 #include "steady.h"
+#include "vergleich.h"
 
 #define GAME_MODE     0x00563C84u
 #define PAUSE_FLAGS   0x0059DE34u
@@ -282,7 +283,11 @@ static float test_speed(void) {
 int tm_stadt_camera(void) {
     static double last, clock, mean;
     static float y, y1;
-    if (!g_on) return 0;
+    if (!g_on) {
+        tm_test_tour();
+        tm_test_place();
+        return 0;
+    }
     point_t p;
     double now = seconds() - g_start, dt = now - last;
     int fresh = dt < 0 || dt > 0.5 || getenv("TM_STADT");

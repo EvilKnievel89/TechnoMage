@@ -20,6 +20,14 @@ void     tm_dx7_resize(unsigned w, unsigned h);
  * Spiel und Ausgabe, ohne das Warten der Bildratenbegrenzung) */
 void     tm_dx7_rate(float* fps, float* ms);
 extern int tm_dx7_pixels;              /* 1 = Bildpunkte beim Vergroessern scharf (Retro) */
+extern int tm_dx7_depth;               /* 1 = Tiefe der Welt nach 1/Abstand (rgl_depth), 0 wie Direct3D 7 */
+/* vergleich.c: Zustaende des Geraets merken und zuruecksetzen */
+void     tm_dx7_state_keep(void);
+void     tm_dx7_state_back(void);
+/* boden.c: Zustand, mit dem das Spiel Weltflaechen mit der Textur tex (Gastadresse)
+ * zeichnet; src, dst: D3DBLEND_*, 0 = deckend */
+struct rgl_state_s;
+void     tm_dx7_mesh_state(struct rgl_state_s* s, uint32_t tex, uint32_t src, uint32_t dst);
 extern int tm_dx7_tile_clamp;          /* [Anzeige] Kachelkanten (Vorgabe 1) */
 extern int tm_dx7_tex_filter;          /* [Anzeige] Texturfilter: 1 wie das Spiel, 0 Punkt (Vorgabe 1) */
 /* --messen: Bildzeiten nach tm_messung.log (Arbeitsverzeichnis = Spielordner), perf.h */

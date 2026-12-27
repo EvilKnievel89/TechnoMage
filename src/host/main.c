@@ -29,6 +29,7 @@
 #include <string.h>
 #include "native32.h"
 #include "recomp_trace.h"
+#include "vergleich.h"
 #include "crash_report.h"
 #include "shims.h"
 #include "hcom.h"
@@ -251,6 +252,7 @@ int main(int argc, char** argv) {
     tm_keys_init(game_dir);
     tm_lang_init(game_dir);              /* Sprache (lang.c), vor dem Menue */
     tm_menu_init(game_dir);
+    tm_test_init();
     native32_shim_t* shims;
     int nshims = tm_shims_init(game_dir, timing, &shims);
 

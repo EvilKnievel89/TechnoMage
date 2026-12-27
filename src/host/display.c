@@ -129,9 +129,27 @@ int tm_hud_dx(void) {
 /* Trankroehren: sub_0041B530 legt ihre x-Positionen beim Levelstart an
  * (0x14DF9E0/E4/E8/EC/F0, Roehren, Fuellstaende, Blasen). FUN_0041baa0 liest
  * sie beim Zeichnen; dort (Lift-Patches) kommt der Versatz nach links dazu.
- * Nicht an 0x41C389: die Muenzanzeige des Rucksacks bleibt beim Rucksack. */
+ * Ebenso an 0x41C389 die zwei Zahlen darueber beim Stufenaufstieg. */
 uint32_t tm_hud_left(uint32_t x) {
     return (uint32_t)((int32_t)x - tm_hud_dx());
+}
+
+/* Lebensbalken des Bosses am rechten Rand (FUN_0042ddb0 bei 0x42F9F6). */
+uint32_t tm_hud_right(uint32_t x) {
+    return (uint32_t)((int32_t)x + tm_hud_dx());
+}
+
+/* Teile des Rucksacks, die von ausserhalb des 4:3-Bilds hereingleiten, von
+ * `from` nach `to` (640x480-Raum): am Anfang um den vollen Versatz weiter
+ * draussen, in der Endlage unveraendert. from < to: von links. */
+uint32_t tm_hud_slide(uint32_t x, int from, int to) {
+    int dx = tm_hud_dx();
+    if (!dx) return x;
+    float f = (float)((int32_t)x - to) / (float)(from - to);
+    if (f <= 0.0f) return x;
+    if (f > 1.0f) f = 1.0f;
+    int d = (int)((float)dx * f + 0.5f);
+    return (uint32_t)((int32_t)x + (from < to ? -d : d));
 }
 
 /* Waffenfeld und die drei Felder darunter (FUN_00433510, x nach +0x68 der
@@ -154,6 +172,13 @@ uint32_t tm_hud_slot_x(uint32_t x) {
  * seine Lage vom gezeichneten Symbol und wandert mit. */
 void tm_hud_arg_x(uint32_t addr) {
     G32(addr) = (uint32_t)((int32_t)G32(addr) - tm_hud_dx());
+}
+
+/* Zeilenende der Textausgabe (FUN_0041ac70 bei 0x41B2B6): `max` ist das
+ * bisher groesste, anfangs 0. Endet die erste Zeile links davon im sichtbaren
+ * Rand, gilt ihr echtes Ende. */
+uint32_t tm_text_end(uint32_t end, uint32_t max) {
+    return !max && (int32_t)end < 0 && tm_hud_dx() ? 0x80000000u : max;
 }
 
 uint32_t tm_center_y(uint32_t c) {

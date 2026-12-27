@@ -37,6 +37,7 @@
 #include <stddef.h>
 #include "dinput_host.h"
 #include "tasten.h"
+#include "boden.h"
 #include "guest.h"
 #include "port.h"
 #include "plat.h"
@@ -73,6 +74,7 @@ static void key(unsigned dik, int down) {
     BYTE v = down ? 0x80 : 0;
     if (dik > 255 || g_keys[dik] == v) return;      /* Wiederholung / doppelt */
     g_keys[dik] = v;
+    if (down && (dik == DIK_F8 || dik == DIK_F10)) tm_boden_key(dik == DIK_F10);
     push(&g_kq, dik, v);
     if (down) tm_keys_kbd();
     if (g_log) fprintf(stderr, "[di] Taste 0x%02X %s\n", dik, down ? "unten" : "oben");

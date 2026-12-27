@@ -54,6 +54,8 @@ EXPORTS
     tm_focal
     tm_hud_arg_x
     tm_hud_left
+    tm_hud_right
+    tm_hud_slide
     tm_hud_slot_x
     tm_ini_load
     tm_ini_save
@@ -100,14 +102,22 @@ EXPORTS
     tm_tempo_part_div
     tm_tempo_set
     tm_tempo_step
+    tm_text_end
     tm_tile_tick
     tm_ui_active
     tm_ui_frame
     tm_ui_saveload
     tm_ui_title
+    tm_view_all
+    tm_view_fade
+    tm_view_fade_model
     tm_view_lights
+    tm_view_object
     tm_view_pool
     tm_view_reach
+    tm_view_spark
     tm_view_tile
     tm_view_tile_end
     tm_view_tiles
+    tm_welt_done
+    tm_welt_rows

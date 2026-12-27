@@ -286,6 +286,10 @@ HOST_PATCHES = [
     # einer Bodenkachel in FUN_004482e0 daneben in Kommazahlen rechnen
     (0x0053B381, 'eax = MEM32(esp + 0x8);', 'tm_steady_product(MEM32(esp + 0x8), MEM32(esp + 0xC)); eax = MEM32(esp + 0x8);',
      'void tm_steady_product(uint32_t, uint32_t);'),
+    # Kachelzeichner in FUN_004482e0 (vergleich.c): vor der ersten Zeile (edx =
+    # Zahl der Zeilen, 0 springt nach 0x44A057) und nach der letzten.
+    (0x00448764, 'eax = 0;', 'eax = 0; edx = tm_welt_rows(edx);', 'uint32_t tm_welt_rows(uint32_t);'),
+    (0x0044A057, 'eax = MEM32(0x59DE38);', 'tm_welt_done(); eax = MEM32(0x59DE38);', 'void tm_welt_done(void);'),
     (0x00448990, 'MEM32(0x14F6DBC) = ecx;', 'MEM32(0x14F6DBC) = ecx; tm_steady_tile(esi, ebx, ecx);',
      'void tm_steady_tile(uint32_t, uint32_t, uint32_t);'),
     (0x004281E7, 'RECOMP_CALL(sub_00530E60);',
@@ -317,6 +321,24 @@ HOST_PATCHES = [
     # fuer den Abstandsvergleich (neue Figuren erben den Wert der Figur).
     (0x00457EA9, 'ebx = MEM32(esi + 0xD8);', 'ebx = tm_view_reach(MEM32(esi + 0xD8));',
      'uint32_t tm_view_reach(uint32_t);'),
+    # Ferne Funken entfernt das Spiel selbst (+0x44 < 0)
+    (0x0051BF8C, 'MEM16(esi + 0x44) = (uint16_t)(MEM16(esi + 0x44) - LO16(ecx));',
+     'MEM16(esi + 0x44) = (uint16_t)(MEM16(esi + 0x44) - LO16(ecx)); if (tm_view_spark(esi)) MEM16(esi + 0x44) = 0xFFFFu;',
+     'int tm_view_spark(uint32_t);'),
+    # Menueflug mit neuem Boden: Fuer die Dauer der Figurenschleife ist die
+    # ganze Karte das Fenster (alle Aufrufe laufen ueber den Thunk), und Objekte
+    # blenden am alten Fensterrand nicht aus.
+    (0x00401FF0, 'goto L_00457E10;',
+     'tm_view_all(1); RECOMP_ITAIL(0x00457E10u); tm_view_all(0); { RECOMP_REGS_OUT(); return; }',
+     'void tm_view_all(int);'),
+    (0x00511D4D, 'eax = (int32_t)(int16_t)MEM16(0x97E18C);',
+     'eax = tm_view_fade((uint32_t)(int32_t)(int16_t)MEM16(0x97E18C));', 'uint32_t tm_view_fade(uint32_t);'),
+    (0x00511ECF, 'eax = (int32_t)(int16_t)MEM16(0x97E18C);',
+     'eax = tm_view_fade_model((uint32_t)(int32_t)(int16_t)MEM16(0x97E18C));', 'uint32_t tm_view_fade_model(uint32_t);'),
+    # Ausloeser fuer Rauch usw. (FUN_0045cbe0): sein Punkt gehoert zur Figur
+    (0x004023D3, 'goto L_0045CBE0;',
+     'tm_view_object(MEM32(esp + 4)); RECOMP_ITAIL(0x0045CBE0u); tm_view_object(0); { RECOMP_REGS_OUT(); return; }',
+     'void tm_view_object(uint32_t);'),
     # Polygonspeicher (PRIMSPACE, 0x25800 Byte ohne Grenzpruefung): groesserer Ersatz.
     (0x0044FD07, 'MEM32(0x598B54) = eax;', 'MEM32(0x598B54) = tm_view_pool(eax);',
      'uint32_t tm_view_pool(uint32_t);'),
@@ -401,13 +423,14 @@ HOST_PATCHES = [
 ] + [
     # Trankroehren: FUN_0041baa0 liest die von sub_0041B530 angelegten
     # x-Positionen (Roehren, Fuellstaende, Blasen) mit Versatz nach links.
-    # 0x41C389 (Muenzanzeige im Rucksack) bleibt unveraendert.
+    # 0x41C389: die zwei Zahlen ueber den Roehren beim Stufenaufstieg.
     (va, '%s = (int32_t)(int16_t)MEM16(0x%X);' % (reg, g),
      '%s = (int32_t)(int16_t)tm_hud_left((uint32_t)(int32_t)(int16_t)MEM16(0x%X));' % (reg, g),
      'uint32_t tm_hud_left(uint32_t);')
     for va, reg, g in ((0x0041BBCA, 'edx', 0x14DF9E0), (0x0041BC2E, 'ecx', 0x14DF9E4),
                        (0x0041BCBB, 'ecx', 0x14DF9E8), (0x0041C04D, 'ecx', 0x14DF9EC),
-                       (0x0041C170, 'ecx', 0x14DF9EC), (0x0041C2B7, 'ecx', 0x14DF9F0))
+                       (0x0041C170, 'ecx', 0x14DF9EC), (0x0041C2B7, 'ecx', 0x14DF9F0),
+                       (0x0041C389, 'eax', 0x14DF9E0))
 ] + [
     # Dieselben Positionen als 32-Bit-Lesestellen (nur das untere Wort = x wird
     # weiterverwendet, als word nach +0x10 des Zeicheneintrags): 0x41BF7E die
@@ -424,6 +447,31 @@ HOST_PATCHES = [
      'MEM16(ecx + 0x68) = (uint16_t)(LO16(tm_hud_slot_x((uint32_t)(int32_t)(int16_t)LO16(edx))));',
      'uint32_t tm_hud_slot_x(uint32_t);')
     for va in (0x004335F8, 0x004337CF, 0x004338AF, 0x00433989)
+] + [
+    # Glitzern um ein neu belegtes Feld (FUN_0042c190 -> Tabelle 0x97FA60,
+    # gezeichnet in FUN_00434c3c): x fest 50/1000 der Breite, wie die Felder
+    # im Spiel an den Bildrand.
+    (0x0042C45B, 'edx = edx + ecx;', 'edx = tm_hud_left(edx + ecx);', 'uint32_t tm_hud_left(uint32_t);'),
+] + [
+    # Lebensbalken des Bosses (FUN_0042ddb0): steht am rechten Rand und gleitet
+    # von dort herein, wie der Kompass an den echten Bildrand.
+    (0x0042F9F6, 'esi = esi - edi;', 'esi = tm_hud_right(esi - edi);', 'uint32_t tm_hud_right(uint32_t);'),
+] + [
+    # Rucksack: Wertebalken und Symbolreihe (FUN_00433510) gleiten von links,
+    # das Fenster (FUN_0042ddb0, Rahmen und Inhalt) von rechts herein. Der
+    # Anfang liegt nur in 4:3 ausserhalb des Bilds, daher mit Versatz, der bis
+    # zur Endlage auf 0 sinkt. von/nach in 640ern: Tausendstel im Code * 0,64.
+    (va, 'edx = edx + eax;', 'edx = tm_hud_slide(edx + eax, %d, %d);' % (von, nach),
+     'uint32_t tm_hud_slide(uint32_t, int, int);')
+    for va, von, nach in ((0x00433B6E, -69, 214), (0x00433C5C, -69, 214), (0x00433D4A, -69, 214),
+                          (0x00433E38, -69, 214), (0x00433F20, -69, 214), (0x00433AD9, -128, 62),
+                          (0x0042E313, 768, 438), (0x0042E4D3, 780, 460))
+] + [
+    # Textausgabe FUN_0041ac70: gibt das groesste Zeilenende zurueck, beginnend
+    # bei 0. Links neben dem 4:3-Bereich klebte dadurch ein angehaengter Text
+    # ("12" + "/40" in den Wertebalken) an x = 0.
+    (0x0041B2B6, 'ecx = MEM32(esp + 0x18);', 'ecx = tm_text_end(eax, MEM32(esp + 0x18));',
+     'uint32_t tm_text_end(uint32_t, uint32_t);'),
 ] + [
     # Lens-Flare-Ringe FUN_00424b80 (Zweig param_8 & 2, Lichter aus FUN_0044b520):
     # Ring i = P + t_i * (C - P) / 128 in die 2D-Liste 0x795860. C kommt aus
@@ -635,6 +683,7 @@ LAYOUT_EXCLUDE = {
 LAYOUT_EXCLUDE_SITES = {
     0x0041B800, 0x0041B80B,              # sub_0041B530: 3D-Clip-Grenzen (FUN_0040c0a0)
     0x0044BC0A, 0x0044BC23,              # FUN_0044b520: Licht im Bild? (echte Pixel, Partikel)
+    0x0051D3B0, 0x0051D3CA,              # FUN_0051d310: Teleporter im Bild? (echte Pixel, Partikel)
 }
 
 

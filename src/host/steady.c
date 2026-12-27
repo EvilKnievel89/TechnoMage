@@ -32,7 +32,10 @@
 #include <math.h>
 #include "steady.h"
 #include "display.h"
+#include "vergleich.h"
+#include "boden.h"
 #include "view.h"
+#include "perf.h"
 #include "guest.h"
 
 /* Register der Projektion (Nachbau der PS1-Befehle RTPS/RTPT) */
@@ -110,7 +113,7 @@ static int g_shift;
 static span_t* g_span;
 static uint32_t g_nspan, g_capspan;
 static moved_t g_last, g_hero;
-static struct { uint32_t from, points; int kind, hero; } g_open[8];
+static struct { uint32_t from, points, object; int kind, hero; } g_open[8];
 static int g_depth;
 
 static int32_t g_in[3][3];
@@ -180,6 +183,30 @@ void tm_steady_camera(const float m[4][9], const float rest[3]) {
     memcpy(g_rest, rest, sizeof g_rest);
     memset(&g_tile, 0, sizeof g_tile);
     g_nex = 4;
+}
+
+void tm_steady_play(int on) {
+    static const float rest[3] = { 0, 0, 0 };
+    float m[4][9];
+    if (!on) {
+        if (g_exact) tm_steady_camera(NULL, NULL);
+        return;
+    }
+    for (uint32_t i = 0; i < 4; i++)
+        for (uint32_t k = 0; k < 9; k++) m[i][k] = uncut((int16_t)G16(CAM_MATS + 32 * i + 2 * k));
+    tm_steady_camera(m, rest);
+}
+
+int tm_steady_view(float m[9], float t[3]) {
+    if (g_exact) {
+        memcpy(m, g_ex[0].fm, sizeof g_ex[0].fm);
+        memcpy(t, g_ex[0].ft, sizeof g_ex[0].ft);
+        return 1;
+    }
+    for (uint32_t k = 0; k < 9; k++) m[k] = uncut((int16_t)G16(CAM_MATS + 2 * k));
+    t[0] = t[1] = 0;
+    t[2] = (float)(int32_t)G32(CAM_DIST);
+    return 0;
 }
 
 static const exact_t* exact_of(const int16_t m[9], const int32_t t[3]) {
@@ -315,6 +342,7 @@ void tm_steady_after(void) {
     int far_out[3] = { 0 };
     for (int i = 0; i < g_n; i++)
         if (g_moved >> i & 1 || tm_view_near(i)) far_out[i] = tm_view_project(i, g_in[i]);
+    if (g_n == 1 && g_moved) tm_view_single();
     if (!g_n || !tm_steady_on || !registers()) return;
     for (int i = 0; i < g_n; i++) {
         uint32_t to = G32(k_place[i]);
@@ -331,27 +359,36 @@ void tm_steady_char_begin(int kind, uint32_t object) {
         g_open[g_depth].points = g_npt;
         g_open[g_depth].kind = kind;
         g_open[g_depth].hero = object == G32(HERO);
+        g_open[g_depth].object = kind == TM_STEADY_CAPE ? 0 : object;
+        tm_view_object(g_open[g_depth].object);
     }
     g_depth++;
 }
 
 void tm_steady_char_end(void) {
     if (g_depth <= 0) return;
-    if (--g_depth >= (int)(sizeof g_open / sizeof g_open[0]) || !tm_steady_on) return;
+    if (--g_depth >= (int)(sizeof g_open / sizeof g_open[0])) return;
+    tm_view_object(g_depth ? g_open[g_depth - 1].object : 0);
+    if (!tm_steady_on) return;
     span_t s = { g_open[g_depth].from, G32(PRIM_NEXT), g_open[g_depth].kind };
     /* Der erste projizierte Punkt traegt die Figur. Weitere Teile (erst die
-     * Beine, daran Rumpf und Kopf) haben keinen eigenen und gehen mit. */
-    if (s.kind == TM_STEADY_FIGURE && g_open[g_depth].points < g_npt) {
+     * Beine, daran Rumpf und Kopf) haben keinen eigenen und gehen mit. Ein
+     * Schatten projiziert seine eigene Mitte (FUN_0045c500): beim Springen und
+     * unter Modellen liegt er woanders als die letzte Figur. */
+    s.by = g_last;
+    if (s.kind != TM_STEADY_CAPE && g_open[g_depth].points < g_npt) {
         const point_t* p = &g_pt[g_open[g_depth].points];
         float x, y;
         place(&g_lens[p->lens], p->at, &x, &y);
-        g_last.dx = x - (float)(int16_t)p->pixel;
-        g_last.dy = y - (float)(int16_t)(p->pixel >> 16);
-        g_last.dist = p->at[2];
-        g_last.ok = 1;
-        if (g_open[g_depth].hero) g_hero = g_last;
+        s.by.dx = x - (float)(int16_t)p->pixel;
+        s.by.dy = y - (float)(int16_t)(p->pixel >> 16);
+        s.by.dist = p->at[2];
+        s.by.ok = 1;
+        if (s.kind == TM_STEADY_FIGURE) {
+            g_last = s.by;
+            if (g_open[g_depth].hero) g_hero = g_last;
+        }
     }
-    s.by = g_last;
     if (s.to <= s.from || !grow((void**)&g_span, &g_capspan, g_nspan + 1, sizeof *g_span)) return;
     g_span[g_nspan++] = s;
 }
@@ -489,19 +526,29 @@ static void stats(void) {
 }
 
 void tm_steady_frame(int begin) {
+    static int64_t t_list;
     if (!begin) {
+        tm_boden_end();
+        tm_perf_part(PART_LIST, t_list);
+        tm_vergleich_after();
+        tm_boden_forget();
         g_drawing = 0;
         g_np = g_npt = g_nlens = g_nspan = 0;
         g_last.ok = g_hero.ok = 0;
         g_depth = 0;
         return;
     }
+    tm_vergleich_before();
+    tm_boden_begin();
+    t_list = tm_perf_begin();
     g_drawing = 0;
     if (!tm_steady_on || !g_npt) return;
+    int64_t t_fill = tm_perf_begin();
     LARGE_INTEGER t0, t1;
     QueryPerformanceCounter(&t0);
     if (!fill(g_pt, g_npt, g_lens)) return;
     QueryPerformanceCounter(&t1);
+    tm_perf_part(PART_STEADY, t_fill);
     g_zmax = (LAST_LAYER - 0.5f) / gf(Z_LAYER_A) + gf(Z_LAYER_B);
     g_per = gf(Z_DIST_A) * 4.0f;
     g_near = gf(Z_DIST_B);

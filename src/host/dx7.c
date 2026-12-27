@@ -27,12 +27,14 @@
 #include <string.h>
 #include <math.h>
 #include "dx7.h"
+#include "boden.h"
 #include "persp.h"
 #include "perf.h"
 #include "rgl.h"
 #include "glwin.h"
 #include "plat.h"
 #include "display.h"
+#include "vergleich.h"
 #include "view.h"
 #include "grafik.h"
 #include "d3dhook.h"
@@ -89,6 +91,10 @@ int tm_dx7_pixels;
 static uint8_t g_gamma[768];
 static int g_gamma_set;
 static int g_fps = 60;
+static unsigned g_draws, g_draw_verts;    /* --messen */
+#define Z_BACK   0.98f          /* wie d3dhook.c */
+#define Z_DIST_A 0x005816A4u    /* wie steady.c */
+#define Z_DIST_B 0x00805590u
 static int g_vsync;
 
 /* ------------------------------------------------------------ Hilfen */
@@ -242,6 +248,16 @@ void tm_perf_end(int cat, int64_t t0) {
     g_pc_n[cat]++;
 }
 
+static double g_part_ms[PART_N];
+static const char* const k_part_name[PART_N] = { "Kacheln", "Liste", "Verschmelzen", "Treiber", "Menue", "Ausgabe", "GPU", "Tausch" };
+
+void tm_perf_part(int part, int64_t t0) {
+    LARGE_INTEGER a;
+    if (!t0) return;
+    a.QuadPart = t0;
+    g_part_ms[part] += perf_ms(a, perf_now());
+}
+
 void tm_perf_bytes(int cat, uint32_t n) {
     if (tm_dx7_perf && cat >= 0 && cat < PERF_N) g_pc_bytes[cat] += n;
 }
@@ -284,6 +300,11 @@ static void perf_frame(LARGE_INTEGER t_start, LARGE_INTEGER t_swap, LARGE_INTEGE
         t_total += t;
         fprintf(g_pf, "%8.1f %4u %6.2f %7.1f %4u %4u %4u %7.1f %6u %4u\n", t_total, g_ps.n, g_ps.sum / g_ps.n, g_ps.max,
                 g_ps.over20, g_ps.over33, g_ps.over50, g_ps.game_max, g_ps.dt_max, g_resets);
+        fprintf(g_pf, "ANTEILE %8.1f", t_total);
+        for (int k = 0; k < PART_N; k++) fprintf(g_pf, " %s %.2f", k_part_name[k], g_part_ms[k] / g_ps.n);
+        fprintf(g_pf, " Befehle %u Eckpunkte %u\n", g_draws / g_ps.n, g_draw_verts / g_ps.n);
+        memset(g_part_ms, 0, sizeof g_part_ms);
+        g_draws = g_draw_verts = 0;
         fflush(g_pf);
         memset(&g_ps, 0, sizeof g_ps);
         g_resets = 0;
@@ -384,6 +405,12 @@ void tm_dx7_rate(float* fps, float* ms) {
 static DWORD g_frames;              /* ausgegebene Bilder (uv_dump) */
 uint32_t tm_dx7_frame_count(void) { return g_frames; }
 
+static int gpu_wait(void) {
+    static int on = -1;
+    if (on < 0) on = getenv("TM_GPU") != NULL;
+    return on;
+}
+
 static void present(void) {
     int cw, ch, vp[4];
     perf_open();
@@ -391,12 +418,23 @@ static void present(void) {
     g_frames++;
     pool_watch();
     tm_glwin_client(&cw, &ch);
+    int64_t t0 = tm_perf_begin();
     rgl_present(cw, ch, g_gamma_set ? g_gamma : NULL, tm_dx7_pixels, vp);
+    tm_perf_part(PART_PRESENT, t0);
     int W, H;
     rgl_target_size(&W, &H);
     tm_display_view(vp[0], vp[1], vp[2], vp[3], W, H);
+    t0 = tm_perf_begin();
     tm_ui_overlay(cw, ch);
+    tm_perf_part(PART_UI, t0);
+    if (t0 && gpu_wait()) {
+        t0 = tm_perf_begin();
+        rgl_finish();
+        tm_perf_part(PART_GPU, t0);
+    }
+    t0 = tm_perf_begin();
     tm_glwin_swap();
+    tm_perf_part(PART_SWAP, t0);
     LARGE_INTEGER t_swap = perf_now();
     frame_limit();
     LARGE_INTEGER t_done = perf_now();
@@ -1360,6 +1398,31 @@ static void build_state(d3ddev_t* d, rgl_state* s) {
     s->aref = (int)(d->rs[D3DRENDERSTATE_ALPHAREF] & 255);
 }
 
+/* Wie 0x5318BF..0x531C8E fuer texturierte Flaechen mit Filter (+7 Bit 2) */
+void tm_dx7_mesh_state(rgl_state* s, uint32_t tex, uint32_t src, uint32_t dst) {
+    static d3ddev_t d;
+    int blend = src != 0;
+    if (!g_dev) { memset(s, 0, sizeof *s); return; }
+    d = *g_dev;
+    d.tex[0] = GP(surf_t*, tex);
+    d.tss[0][D3DTSS_COLOROP] = D3DTOP_MODULATE;
+    d.tss[0][D3DTSS_COLORARG1] = D3DTA_TEXTURE;
+    d.tss[0][D3DTSS_ALPHAOP] = blend ? D3DTOP_MODULATE : D3DTOP_SELECTARG1;
+    d.tss[0][D3DTSS_ALPHAARG1] = D3DTA_TEXTURE;
+    d.tss[0][D3DTSS_MAGFILTER] = D3DTFG_LINEAR;
+    d.tss[0][D3DTSS_MINFILTER] = D3DTFN_LINEAR;
+    d.rs[D3DRENDERSTATE_ALPHATESTENABLE] = 1;
+    d.rs[D3DRENDERSTATE_ALPHAREF] = blend ? 1 : 0x40;
+    d.rs[D3DRENDERSTATE_ZWRITEENABLE] = !blend;
+    d.rs[D3DRENDERSTATE_ZFUNC] = D3DCMP_LESSEQUAL;
+    d.rs[D3DRENDERSTATE_ALPHABLENDENABLE] = (DWORD)blend;
+    if (blend) {
+        d.rs[D3DRENDERSTATE_SRCBLEND] = src;
+        d.rs[D3DRENDERSTATE_DESTBLEND] = dst;
+    }
+    build_state(&d, s);
+}
+
 static int map_prim(D3DPRIMITIVETYPE t) {
     switch (t) {
     case D3DPT_POINTLIST: return RGL_POINTS;
@@ -1434,6 +1497,7 @@ static void uv_dump(D3DPRIMITIVETYPE t, const rgl_vertex* v, DWORD n, const rgl_
  * Texturrechtecks von 31 oder 63 Texeln liegen, wird das Lesen auf die
  * Texelmitten innerhalb des Rechtecks begrenzt. Andere Modelle (Texturen
  * ueber mehrere Dreiecke hinweg) bleiben unveraendert. */
+int tm_dx7_depth = 1;
 int tm_dx7_tile_clamp = 1;
 int tm_dx7_tex_filter = 1;
 static float* g_clamp;
@@ -1491,7 +1555,8 @@ static int draw_ui(d3ddev_t* d, D3DPRIMITIVETYPE t, const rgl_vertex* v, DWORD n
     for (b = a; b + 2 < n && tm_ui_is_mark(v[b].x, v[b].y); ) b += 3;
     float z = v[a].z;
     if (a) draw(d, t, FVF_GAME, v, a);
-    if (tm_ui_marked()) tm_ui_draw(z);
+    tm_boden_end();                         /* Das Menue schreibt keine Tiefe: Boden vorher */
+    if (tm_ui_marked() && !tm_vergleich_on()) tm_ui_draw(z);
     if (b < n) draw(d, t, FVF_GAME, v + b, n - b);
     return 1;
 }
@@ -1504,6 +1569,7 @@ static HRESULT draw(d3ddev_t* d, D3DPRIMITIVETYPE t, DWORD fvf, const void* v, D
     if (tm_ui_marked() && draw_ui(d, t, vv, n)) return D3D_OK;
     rgl_state s;
     build_state(d, &s);
+    tm_boden_before(&s);
     uv_dump(t, vv, n, &s);
     /* 2D gleichmaessig skalieren (Variante a, d3dhook.c) */
     /* Punktfilter: Groesse der Spieltextur (nicht der HD-Ersatz) fuer das
@@ -1515,7 +1581,16 @@ static HRESULT draw(d3ddev_t* d, D3DPRIMITIVETYPE t, DWORD fvf, const void* v, D
                           tm_persp_world(v, (unsigned)n));
     const float* clamp = gt && s.tex && (s.linear_mag || s.linear_min)
                        ? tile_clamp(t, vv, n, (int)gt->d.dwWidth, (int)gt->d.dwHeight) : NULL;
+    /* Hintergrund (Himmel, Titelbild): kommt immer durch und liegt hinter allem */
+    s.far_away = s.zenable && s.zfunc == RGL_CMP_ALWAYS;
+    for (DWORD i = 0; i < n && s.far_away; i++) s.far_away = vv[i].z >= Z_BACK;
+    /* z = Abstand / 4 / a + b (steady.c) */
+    rgl_depth(tm_dx7_depth && G32(Z_DIST_A), *GP(const float*, Z_DIST_A) * 4.0f, *GP(const float*, Z_DIST_B));
+    int64_t t0 = tm_perf_begin();
     rgl_draw_clamp(prim, vv, (int)n, &s, clamp);
+    tm_perf_part(PART_GL, t0);
+    g_draws++;
+    g_draw_verts += n;
     tm_persp_drawn(v, (unsigned)n);
     return D3D_OK;
 }
@@ -1536,6 +1611,29 @@ static void dev_DrawIndexedPrimitive(void) {         /* (this, type, fvf, vertic
     HRESULT hr = draw(OBJ(d3ddev_t, 0), (D3DPRIMITIVETYPE)A(1), FVF_GAME, tmp, ni);
     free(tmp);
     RET_DEV(DrawIndexedPrimitive, hr);
+}
+
+static d3ddev_t g_kept;
+
+void tm_dx7_state_keep(void) {
+    if (!g_dev) return;
+    for (int i = 0; i < 8; i++) {           /* erst die neuen halten, dann die alten freigeben */
+        if (g_dev->tex[i]) g_dev->tex[i]->ref++;
+        surf_release(g_kept.tex[i]);
+    }
+    g_kept = *g_dev;
+}
+
+void tm_dx7_state_back(void) {
+    if (!g_dev) return;
+    for (int i = 0; i < 8; i++) {
+        if (g_kept.tex[i]) g_kept.tex[i]->ref++;
+        surf_release(g_dev->tex[i]);
+        g_dev->tex[i] = g_kept.tex[i];
+    }
+    memcpy(g_dev->rs, g_kept.rs, sizeof g_kept.rs);
+    memcpy(g_dev->tss, g_kept.tss, sizeof g_kept.tss);
+    g_dev->vp = g_kept.vp;
 }
 
 static d3ddev_t* dev_new(surf_t* rt) {

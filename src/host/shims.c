@@ -41,6 +41,7 @@
 #include "dinput_host.h"
 #include "guest.h"
 #include "settings.h"
+#include "vergleich.h"
 
 /* name ("x.dll" oder "x") ohne Pfad, in beliebiger Schreibweise? */
 static int is_dll_name(const char* name, const char* x) {
@@ -302,6 +303,7 @@ static void shim_PeekMessageA(void) {
     uint32_t* a = (uint32_t*)(uintptr_t)(g_esp + 4);
     LPMSG m = (LPMSG)(uintptr_t)a[0];
     g_eax = (uint32_t)PeekMessageA(m, (HWND)(uintptr_t)a[1], a[2], a[3], a[4]);
+    tm_test_awake();
     if (g_eax && m && (a[4] & PM_REMOVE)) tm_di_message(m);
     /* In die Warteschlange gestelltes WM_CLOSE (z. B. Taskleiste "Fenster
      * schliessen") gibt das Spiel nicht an seine Fensterprozedur weiter; wie

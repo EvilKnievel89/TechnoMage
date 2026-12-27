@@ -25,6 +25,13 @@ void tm_steady_char_end(void);
  * Kameramatrizen des Spiels (0x14F6D00, je 90 Grad weiter) in Kommazahlen,
  * 1.0 = 4096; rest: Nachkommateil des Kameraorts 0x14F6C80..88. */
 void tm_steady_camera(const float m[4][9], const float rest[3]);
+/* Im Spiel mit neuem Boden: dieselbe Kamera wie der Boden (die Werte des
+ * Spiels), aber Netze ohne die auf ganze Einheiten gerundete Verschiebung.
+ * Sonst wackeln Modelle auf dem ruhigen Boden um 1 bis 3 Bildpunkte. */
+void tm_steady_play(int on);
+/* Kamera des Bildes: Lage = m * (Punkt - Kameraort 0x14F6C80) + t. Genau, wenn
+ * tm_steady_camera sie kennt (Rueckgabe 1), sonst aus den Werten des Spiels. */
+int  tm_steady_view(float m[9], float t[3]);
 /* Lift-Patches: FUN_0053b380 (Matrix a mal b) und die Verschiebung
  * einer Bodenkachel in FUN_004482e0 (0x448990). */
 void tm_steady_product(uint32_t a, uint32_t b);

@@ -19,7 +19,7 @@ from capstone import CS_ARCH_X86, CS_MODE_32, Cs                    # noqa: E402
 import system                                                       # noqa: E402
 from sprache import T                                               # noqa: E402
 
-VERSION = 1                     # wie TM_SPIELCODE_VERSION in src/getrennt/spielcode.h
+VERSION = 2                     # wie TM_SPIELCODE_VERSION in src/getrennt/spielcode.h
 JE_DATEI = 1500000              # Zeichen C je Datei: genug Dateien fuer alle Kerne
 
 _w = {}

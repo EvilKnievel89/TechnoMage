@@ -38,6 +38,7 @@
 #include "tasten.h"
 #include "ui.h"
 #include "ui_draw.h"
+#include "vergleich.h"
 
 #define T(de, en) tm_lang_text(de, en)
 
@@ -733,6 +734,7 @@ static void root_action(int i) {
     /* wie FUN_00453d90 bei einer Aktion: Menue zu, Pause aus, Rueckruf */
     int pause = g.root == R_PAUSE;
     if (tm_stadt_on() && i == M_NEW) tm_stadt_leave();
+    if (!pause && i == M_NEW) tm_test_start();
     G32(MENU_CUR) = 0;
     G32(PAUSE_FLAGS) &= ~1u;
     g.root = R_NONE;

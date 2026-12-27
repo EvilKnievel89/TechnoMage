@@ -41,6 +41,7 @@
     X(PFNGLGETPROGRAMIVPROC, glGetProgramiv) X(PFNGLGETPROGRAMINFOLOGPROC, glGetProgramInfoLog) \
     X(PFNGLUSEPROGRAMPROC, glUseProgram) X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation) \
     X(PFNGLUNIFORM1IPROC, glUniform1i) X(PFNGLUNIFORM1FPROC, glUniform1f) X(PFNGLUNIFORM2FPROC, glUniform2f) \
+    X(PFNGLUNIFORM3FPROC, glUniform3f) X(PFNGLFINISHPROC, glFinish) \
     X(PFNGLUNIFORM3IPROC, glUniform3i) X(PFNGLUNIFORM4FPROC, glUniform4f) \
     X(PFNGLGENBUFFERSPROC, glGenBuffers) X(PFNGLBINDBUFFERPROC, glBindBuffer) X(PFNGLBUFFERDATAPROC, glBufferData) \
     X(PFNGLGENVERTEXARRAYSPROC, glGenVertexArrays) X(PFNGLBINDVERTEXARRAYPROC, glBindVertexArray) \
@@ -51,7 +52,8 @@
     X(PFNGLBINDRENDERBUFFERPROC, glBindRenderbuffer) X(PFNGLRENDERBUFFERSTORAGEPROC, glRenderbufferStorage) \
     X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer) \
     X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus) X(PFNGLDELETEFRAMEBUFFERSPROC, glDeleteFramebuffers) \
-    X(PFNGLDELETERENDERBUFFERSPROC, glDeleteRenderbuffers) X(PFNGLACTIVETEXTUREPROC, glActiveTexture)
+    X(PFNGLDELETERENDERBUFFERSPROC, glDeleteRenderbuffers) X(PFNGLACTIVETEXTUREPROC, glActiveTexture) \
+    X(PFNGLDRAWELEMENTSPROC, glDrawElements) X(PFNGLUNIFORM4FVPROC, glUniform4fv)
 
 #define DECL(t, n) static t p_##n;
 GLFUNCS(DECL)
@@ -62,10 +64,13 @@ static PFNGLCLEARDEPTHFPROC p_glClearDepthf;
 static int g_es;                /* OpenGL ES 3 */
 
 static int g_ready;
-static GLuint g_prog, g_pprog, g_vao, g_pvao, g_vbo, g_cbo, g_fbo, g_color, g_depth, g_blit_tex, g_lut;
+static GLuint g_prog[3], g_mvao[2], g_mvbo[2], g_mcbo, g_mibo, g_pprog, g_vao, g_pvao, g_vbo, g_cbo, g_fbo, g_color, g_depth, g_blit_tex, g_lut;
 static int g_w, g_h;
 static int g_win_w, g_win_h;             /* rgl_window */
-static struct { GLint size, tex, hastex, c, a, tf, atest, aref; } u;
+static struct { GLint size, tex, hastex, c, a, tf, atest, aref, z; } g_u[3];   /* [1] = rgl_depth an, [2] = Netz */
+static struct { GLint eye, m, depth, lens, clamp; } um;
+static int g_dep;
+static float g_per, g_near;
 static struct { GLint src, lut, gamma, scale; } up;
 
 static const char* k_vs =
@@ -80,11 +85,50 @@ static const char* k_vs =
     "void main() {\n"
     "  float w = a_pos.w > 0.0 ? 1.0 / a_pos.w : 1.0;\n"
     "  vec2 n = vec2((a_pos.x + 0.5) * 2.0 / u_size.x - 1.0, (a_pos.y + 0.5) * 2.0 / u_size.y - 1.0);\n"
-    "  gl_Position = vec4(n * w, (a_pos.z * 2.0 - 1.0) * w, w);\n"
+    "  gl_Position = vec4(n * w, (TIEFE * 2.0 - 1.0) * w, w);\n"
     "  PUNKT\n"
     "  v_col = a_col.bgra;\n"   /* D3DCOLOR 0xAARRGGBB liegt als B,G,R,A im Speicher */
     "  v_uv = a_uv;\n"
     "  v_clamp = a_clamp;\n"
+    "}\n";
+
+/* Eigenes Programm fuer rgl_depth; das andere bleibt, wie es war. u_z: per,
+ * near, 1 = ganz hinten. Ab 256 Einheiten 1 - 240/Abstand, davor gerade. */
+static const char* k_depth =
+    "#define TIEFE tiefe(a_pos.z)\n"
+    "uniform vec3 u_z;\n"
+    "float tiefe(float z) {\n"
+    "  if (u_z.z > 0.5) return 1.0;\n"
+    "  float d = (z - u_z.y) * u_z.x, c = u_z.y * u_z.x;\n"
+    "  return d >= 256.0 ? 1.0 - 240.0 / d : max(d + c, 0.0) * 0.0625 / (256.0 + c);\n"
+    "}\n";
+static const char* k_depth_old = "#define TIEFE a_pos.z\n";
+
+/* Netz (rgl_mesh_draw): dieselbe Tiefe wie tiefe() ab 256 Einheiten. Davor
+ * endet das Bild bei 240; so nah zeichnet boden.c nichts. */
+static const char* k_mvs =
+    "layout(location=0) in vec4 a_pos;\n"
+    "layout(location=1) in vec4 a_col;\n"
+    "layout(location=2) in vec2 a_uv;\n"
+    "layout(location=3) in vec4 a_clamp;\n"
+    "uniform vec2 u_size;\n"
+    "uniform vec3 u_eye;\n"
+    "uniform vec4 u_m[3];\n"
+    "uniform vec4 u_depth;\n"
+    "uniform vec3 u_lens;\n"
+    "uniform int u_clamp;\n"
+    "out vec4 v_col;\n"
+    "out vec2 v_uv;\n"
+    "flat out vec4 v_clamp;\n"
+    "void main() {\n"
+    "  vec4 p = vec4(a_pos.xyz - u_eye, 1.0);\n"
+    "  float w = dot(u_m[2], p), d = dot(u_depth, p) + a_pos.w;\n"
+    "  vec2 q = vec2(dot(u_m[0], p), dot(u_m[1], p)) * u_lens.x + (u_lens.yz + 0.5) * w;\n"
+    "  gl_Position = vec4(q * 2.0 / u_size - w, d >= 256.0 ? w - 480.0 * w / d : w - 480.0, w);\n"
+    "  PUNKT\n"
+    "  v_col = a_col.bgra;\n"
+    "  v_uv = a_uv;\n"
+    "  v_clamp = u_clamp != 0 ? a_clamp : vec4(-1e4, -1e4, 1e4, 1e4);\n"
     "}\n";
 
 static const char* k_fs =
@@ -170,11 +214,11 @@ static const char* k_head = "#version 330 core\n#define PUNKT\n";
 static const char* k_head_es = "#version 300 es\n#define PUNKT gl_PointSize = 1.0;\n"
                                "precision highp float;\nprecision highp int;\nprecision highp sampler2D;\n";
 
-static GLuint shader(GLenum type, const char* src) {
+static GLuint shader(GLenum type, const char* more, const char* src) {
     GLuint s = p_glCreateShader(type);
     GLint ok = 0;
-    const char* part[2] = { g_es ? k_head_es : k_head, src };
-    p_glShaderSource(s, 2, part, NULL);
+    const char* part[3] = { g_es ? k_head_es : k_head, more, src };
+    p_glShaderSource(s, 3, part, NULL);
     p_glCompileShader(s);
     p_glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
     if (!ok) {
@@ -185,11 +229,11 @@ static GLuint shader(GLenum type, const char* src) {
     return s;
 }
 
-static GLuint program(const char* vs, const char* fs) {
+static GLuint program(const char* more, const char* vs, const char* fs) {
     GLuint p = p_glCreateProgram();
     GLint ok = 0;
-    p_glAttachShader(p, shader(GL_VERTEX_SHADER, vs));
-    p_glAttachShader(p, shader(GL_FRAGMENT_SHADER, fs));
+    p_glAttachShader(p, shader(GL_VERTEX_SHADER, more, vs));
+    p_glAttachShader(p, shader(GL_FRAGMENT_SHADER, "", fs));
     p_glLinkProgram(p);
     p_glGetProgramiv(p, GL_LINK_STATUS, &ok);
     if (!ok) {
@@ -214,17 +258,27 @@ int rgl_init(rgl_getproc_t gp) {
     if (!p_glClearDepth && !p_glClearDepthf) { fprintf(stderr, "[gl] glClearDepth fehlt\n"); return 0; }
     fprintf(stderr, "[gl] %s / %s / %s\n", (const char*)p_glGetString(GL_VENDOR), (const char*)p_glGetString(GL_RENDERER),
             (const char*)p_glGetString(GL_VERSION));
-    g_prog = program(k_vs, k_fs);
-    g_pprog = program(k_pvs, k_pfs);
-    if (!g_prog || !g_pprog) return 0;
-    u.size = p_glGetUniformLocation(g_prog, "u_size");
-    u.tex = p_glGetUniformLocation(g_prog, "u_tex");
-    u.hastex = p_glGetUniformLocation(g_prog, "u_hastex");
-    u.c = p_glGetUniformLocation(g_prog, "u_c");
-    u.a = p_glGetUniformLocation(g_prog, "u_a");
-    u.tf = p_glGetUniformLocation(g_prog, "u_tf");
-    u.atest = p_glGetUniformLocation(g_prog, "u_atest");
-    u.aref = p_glGetUniformLocation(g_prog, "u_aref");
+    g_prog[0] = program(k_depth_old, k_vs, k_fs);
+    g_prog[1] = program(k_depth, k_vs, k_fs);
+    g_prog[2] = program("", k_mvs, k_fs);
+    g_pprog = program("", k_pvs, k_pfs);
+    if (!g_prog[0] || !g_prog[1] || !g_prog[2] || !g_pprog) return 0;
+    for (int i = 0; i < 3; i++) {
+        g_u[i].size = p_glGetUniformLocation(g_prog[i], "u_size");
+        g_u[i].tex = p_glGetUniformLocation(g_prog[i], "u_tex");
+        g_u[i].hastex = p_glGetUniformLocation(g_prog[i], "u_hastex");
+        g_u[i].c = p_glGetUniformLocation(g_prog[i], "u_c");
+        g_u[i].a = p_glGetUniformLocation(g_prog[i], "u_a");
+        g_u[i].tf = p_glGetUniformLocation(g_prog[i], "u_tf");
+        g_u[i].atest = p_glGetUniformLocation(g_prog[i], "u_atest");
+        g_u[i].aref = p_glGetUniformLocation(g_prog[i], "u_aref");
+        g_u[i].z = p_glGetUniformLocation(g_prog[i], "u_z");
+    }
+    um.eye = p_glGetUniformLocation(g_prog[2], "u_eye");
+    um.m = p_glGetUniformLocation(g_prog[2], "u_m");
+    um.depth = p_glGetUniformLocation(g_prog[2], "u_depth");
+    um.lens = p_glGetUniformLocation(g_prog[2], "u_lens");
+    um.clamp = p_glGetUniformLocation(g_prog[2], "u_clamp");
     up.src = p_glGetUniformLocation(g_pprog, "u_src");
     up.lut = p_glGetUniformLocation(g_pprog, "u_lut");
     up.gamma = p_glGetUniformLocation(g_pprog, "u_gamma");
@@ -245,6 +299,25 @@ int rgl_init(rgl_getproc_t gp) {
     p_glBindBuffer(GL_ARRAY_BUFFER, g_cbo);
     p_glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, 4 * sizeof(float), (void*)0);
     p_glVertexAttrib4f(3, -1e4f, -1e4f, 1e4f, 1e4f);
+    p_glGenVertexArrays(2, g_mvao);
+    p_glGenBuffers(2, g_mvbo);
+    p_glGenBuffers(1, &g_mcbo);
+    p_glGenBuffers(1, &g_mibo);
+    for (int k = 0; k < 2; k++) {
+        p_glBindVertexArray(g_mvao[k]);
+        p_glBindBuffer(GL_ARRAY_BUFFER, g_mvbo[k]);
+        p_glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, sizeof(rgl_mesh_vertex), (void*)0);
+        p_glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(rgl_mesh_vertex), (void*)16);
+        p_glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(rgl_mesh_vertex), (void*)20);
+        p_glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, sizeof(rgl_mesh_vertex), (void*)28);
+        for (GLuint i = 0; i < 4; i++) p_glEnableVertexAttribArray(i);
+        if (!k) {                   /* Farben des festen Netzes: rgl_mesh_colors */
+            p_glBindBuffer(GL_ARRAY_BUFFER, g_mcbo);
+            p_glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 4, (void*)0);
+        }
+        p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g_mibo);   /* gehoert zum VAO */
+    }
+    p_glBindVertexArray(0);
     p_glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     p_glPixelStorei(GL_PACK_ALIGNMENT, 4);
     g_blit_tex = rgl_tex_new();
@@ -254,9 +327,11 @@ int rgl_init(rgl_getproc_t gp) {
     return 1;
 }
 
+static void bind_target(void);
 int rgl_ready(void) { return g_ready; }
 
 int rgl_target(int w, int h) {
+    rgl_flush();
     if (!g_ready || w <= 0 || h <= 0) return 0;
     if (g_fbo && w == g_w && h == g_h) return 1;
     if (g_fbo) {
@@ -292,6 +367,7 @@ void rgl_target_size(int* w, int* h) {
 }
 
 unsigned rgl_tex_new(void) {
+    rgl_flush();
     GLuint t = 0;
     if (!g_ready && !p_glGenTextures) return 0;
     p_glGenTextures(1, &t);
@@ -308,11 +384,13 @@ unsigned rgl_tex_new(void) {
 }
 
 void rgl_tex_free(unsigned t) {
+    rgl_flush();
     GLuint id = t;
     if (g_ready && t) p_glDeleteTextures(1, &id);
 }
 
 void rgl_tex_upload(unsigned t, int w, int h, const uint32_t* bgra) {
+    rgl_flush();
     if (!g_ready || !t) return;
     p_glBindTexture(GL_TEXTURE_2D, t);
     p_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, g_es ? GL_RGBA : GL_BGRA, GL_UNSIGNED_BYTE, bgra);
@@ -324,6 +402,7 @@ static const GLenum k_bf[] = { GL_ZERO, GL_ONE, GL_SRC_COLOR, GL_ONE_MINUS_SRC_C
                                GL_DST_ALPHA, GL_ONE_MINUS_DST_ALPHA, GL_DST_COLOR, GL_ONE_MINUS_DST_COLOR, GL_SRC_ALPHA_SATURATE };
 
 void rgl_window(int w, int h) {
+    rgl_flush();
     g_win_w = w;
     g_win_h = h;
     /* Alpha des Fensters bleibt 1, siehe rgl_present */
@@ -344,25 +423,42 @@ void rgl_draw(int prim, const rgl_vertex* v, int n, const rgl_state* s) {
     rgl_draw_clamp(prim, v, n, s, NULL);
 }
 
-void rgl_draw_clamp(int prim, const rgl_vertex* v, int n, const rgl_state* s, const float* clamp) {
-    if (!g_ready || !g_fbo || n <= 0 || prim < 0 || prim > RGL_TRIANGLE_FAN) return;
-    bind_target();
-    p_glUseProgram(g_prog);
-    p_glUniform2f(u.size, (float)(g_win_w > 0 ? g_win_w : g_w), (float)(g_win_w > 0 ? g_win_h : g_h));
+/* Zeichenbefehle werden gesammelt und die Eckpunkte in einem Stueck hochgeladen
+ * (rgl_flush): Ein eigener Puffer je Befehl kostete auf dem Samsung A52s rund
+ * 30 us, ein grosser Puffer mit glMapBufferRange je Befehl sogar rund 1 ms. */
+int rgl_queue = 1;
+
+typedef struct {
+    rgl_state s;
+    int prim, first, n, clamp;
+    int depth;                  /* rgl_depth, mit per und near_ */
+    float per, near_;
+} cmd_t;
+static cmd_t* g_cmd;
+static rgl_vertex* g_vert;
+static float* g_vclamp;
+static int g_ncmd, g_capcmd, g_nvert, g_capvert;
+
+static void set_state(const cmd_t* c) {
+    const rgl_state* s = &c->s;
+    int m = c->depth;
+    p_glUseProgram(g_prog[m]);
+    if (m) p_glUniform3f(g_u[m].z, c->per, c->near_, s->far_away ? 1.0f : 0.0f);
+    p_glUniform2f(g_u[m].size, (float)(g_win_w > 0 ? g_win_w : g_w), (float)(g_win_w > 0 ? g_win_h : g_h));
     p_glActiveTexture(GL_TEXTURE0);
-    p_glUniform1i(u.tex, 0);
+    p_glUniform1i(g_u[m].tex, 0);
     if (s->tex) {
         p_glBindTexture(GL_TEXTURE_2D, s->tex);
         p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, s->linear_mag ? GL_LINEAR : GL_NEAREST);
         p_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, s->linear_min ? GL_LINEAR : GL_NEAREST);
     }
-    p_glUniform1i(u.hastex, s->tex != 0);
-    p_glUniform3i(u.c, s->cop, s->carg1, s->carg2);
-    p_glUniform3i(u.a, s->aop, s->aarg1, s->aarg2);
-    p_glUniform4f(u.tf, ((s->tfactor >> 16) & 255) / 255.0f, ((s->tfactor >> 8) & 255) / 255.0f,
+    p_glUniform1i(g_u[m].hastex, s->tex != 0);
+    p_glUniform3i(g_u[m].c, s->cop, s->carg1, s->carg2);
+    p_glUniform3i(g_u[m].a, s->aop, s->aarg1, s->aarg2);
+    p_glUniform4f(g_u[m].tf, ((s->tfactor >> 16) & 255) / 255.0f, ((s->tfactor >> 8) & 255) / 255.0f,
                   (s->tfactor & 255) / 255.0f, (s->tfactor >> 24) / 255.0f);
-    p_glUniform1i(u.atest, s->atest ? (s->afunc == RGL_CMP_ALWAYS ? 0 : s->afunc) : 0);
-    p_glUniform1f(u.aref, (float)s->aref);
+    p_glUniform1i(g_u[m].atest, s->atest ? (s->afunc == RGL_CMP_ALWAYS ? 0 : s->afunc) : 0);
+    p_glUniform1f(g_u[m].aref, (float)s->aref);
     if (s->zenable) {
         p_glEnable(GL_DEPTH_TEST);
         p_glDepthFunc(k_cmp[s->zfunc & 7]);
@@ -376,20 +472,127 @@ void rgl_draw_clamp(int prim, const rgl_vertex* v, int n, const rgl_state* s, co
     } else {
         p_glDisable(GL_BLEND);
     }
-    p_glBindVertexArray(g_vao);
-    if (clamp) {
-        p_glBindBuffer(GL_ARRAY_BUFFER, g_cbo);
-        p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)n * 4 * sizeof(float), clamp, GL_STREAM_DRAW);
-        p_glEnableVertexAttribArray(3);
-    } else {
-        p_glDisableVertexAttribArray(3);
-    }
-    p_glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
-    p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)n * sizeof *v, v, GL_STREAM_DRAW);
-    p_glDrawArrays(k_prim[prim], 0, n);
 }
 
+void rgl_flush(void) {
+    int clamp = -1, any = 0;
+    if (!g_ncmd) return;
+    bind_target();
+    p_glBindVertexArray(g_vao);
+    for (int i = 0; i < g_ncmd; i++) any |= g_cmd[i].clamp;
+    if (any) {
+        p_glBindBuffer(GL_ARRAY_BUFFER, g_cbo);
+        p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)g_nvert * 4 * sizeof(float), g_vclamp, GL_STREAM_DRAW);
+    }
+    p_glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
+    p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)g_nvert * sizeof *g_vert, g_vert, GL_STREAM_DRAW);
+    for (int i = 0; i < g_ncmd; i++) {
+        const cmd_t* c = &g_cmd[i];
+        if (c->clamp != clamp) {
+            clamp = c->clamp;
+            if (clamp) p_glEnableVertexAttribArray(3);
+            else p_glDisableVertexAttribArray(3);
+        }
+        set_state(c);
+        p_glDrawArrays(k_prim[c->prim], c->first, c->n);
+    }
+    g_ncmd = g_nvert = 0;
+}
+
+void rgl_draw_clamp(int prim, const rgl_vertex* v, int n, const rgl_state* s, const float* clamp) {
+    if (!g_ready || !g_fbo || n <= 0 || prim < 0 || prim > RGL_TRIANGLE_FAN) return;
+    if (g_ncmd == g_capcmd) {
+        int cap = g_capcmd ? g_capcmd * 2 : 512;
+        cmd_t* q = realloc(g_cmd, cap * sizeof *q);
+        if (!q) return;
+        g_cmd = q;
+        g_capcmd = cap;
+    }
+    if (g_nvert + n > g_capvert) {
+        int cap = (g_nvert + n) * 2;
+        rgl_vertex* q = realloc(g_vert, cap * sizeof *q);
+        if (q) g_vert = q;
+        float* f = realloc(g_vclamp, cap * 4 * sizeof *f);
+        if (f) g_vclamp = f;
+        if (!q || !f) return;
+        g_capvert = cap;
+    }
+    cmd_t* c = &g_cmd[g_ncmd++];
+    c->s = *s;
+    c->prim = prim;
+    c->first = g_nvert;
+    c->n = n;
+    c->clamp = clamp != NULL;
+    /* Zeichnen ohne Tiefe (Videos, Menues im Fenster) braucht nur ein z im Bild */
+    c->depth = g_dep && s->zenable;
+    c->per = g_per;
+    c->near_ = g_near;
+    memcpy(g_vert + g_nvert, v, n * sizeof *v);
+    if (clamp) memcpy(g_vclamp + g_nvert * 4, clamp, n * 4 * sizeof *clamp);
+    g_nvert += n;
+    if (!rgl_queue) rgl_flush();
+}
+
+void rgl_mesh_upload(const rgl_mesh_vertex* v, int n) {
+    rgl_flush();
+    if (!g_ready) return;
+    p_glBindBuffer(GL_ARRAY_BUFFER, g_mvbo[0]);
+    p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)n * sizeof *v, v, GL_STATIC_DRAW);
+}
+
+void rgl_mesh_colors(const uint32_t* c, int n) {
+    rgl_flush();
+    if (!g_ready) return;
+    p_glBindBuffer(GL_ARRAY_BUFFER, g_mcbo);
+    p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)n * sizeof *c, c, GL_DYNAMIC_DRAW);
+}
+
+void rgl_mesh_frame(const uint32_t* index, int n, const rgl_mesh_vertex* moving, int m) {
+    rgl_flush();
+    if (!g_ready || n <= 0) return;
+    p_glBindVertexArray(g_mvao[0]);
+    p_glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)n * sizeof *index, index, GL_STREAM_DRAW);
+    if (m <= 0) return;
+    p_glBindBuffer(GL_ARRAY_BUFFER, g_mvbo[1]);
+    p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)m * sizeof *moving, moving, GL_STREAM_DRAW);
+}
+
+void rgl_mesh_draw(const rgl_mesh_view* v, const rgl_mesh_part* part, int parts) {
+    rgl_flush();
+    if (!g_ready || !g_fbo || parts <= 0) return;
+    float m[12];
+    for (int r = 0; r < 3; r++) {
+        for (int k = 0; k < 3; k++) m[4 * r + k] = v->m[3 * r + k];
+        m[4 * r + 3] = v->t[r];
+    }
+    bind_target();
+    p_glUseProgram(g_prog[2]);
+    p_glUniform3f(um.eye, v->eye[0], v->eye[1], v->eye[2]);
+    p_glUniform4fv(um.m, 3, m);
+    p_glUniform4fv(um.depth, 1, v->depth);
+    p_glUniform3f(um.lens, v->scale, v->cx, v->cy);
+    p_glUniform1i(um.clamp, v->clamp);
+    for (int i = 0; i < parts; i++) {
+        cmd_t c;
+        memset(&c, 0, sizeof c);
+        c.s = part[i].s;
+        c.depth = 2;
+        set_state(&c);
+        p_glBindVertexArray(g_mvao[part[i].moving != 0]);
+        p_glDrawElements(GL_TRIANGLES, part[i].n, GL_UNSIGNED_INT, (void*)((size_t)part[i].first * sizeof(uint32_t)));
+    }
+}
+
+void rgl_depth(int on, float per, float near_) {
+    g_dep = on;
+    g_per = per;
+    g_near = near_;
+}
+
+void rgl_finish(void) { rgl_flush(); if (g_ready) p_glFinish(); }
+
 void rgl_clear(int x0, int y0, int x1, int y1, int color, int depth, uint32_t argb, float z) {
+    rgl_flush();
     if (!g_ready || !g_fbo) return;
     if (x0 < 0) x0 = 0;
     if (y0 < 0) y0 = 0;
@@ -418,6 +621,7 @@ void rgl_clear(int x0, int y0, int x1, int y1, int color, int depth, uint32_t ar
 /* Bild aus dem Speicher ins Zielbild (DirectDraw-Blt aus einer Offscreen-
  * Surface, z. B. Videos): als Textur ueber ein Rechteck aus zwei Dreiecken. */
 void rgl_blit(const uint32_t* bgra, int sw, int sh, const int src[4], const int dst[4], int linear) {
+    rgl_flush();
     if (!g_ready || !g_fbo) return;
     rgl_tex_upload(g_blit_tex, sw, sh, bgra);
     float u0 = (float)src[0] / sw, v0 = (float)src[1] / sh, u1 = (float)src[2] / sw, v1 = (float)src[3] / sh;
@@ -439,6 +643,7 @@ void rgl_blit(const uint32_t* bgra, int sw, int sh, const int src[4], const int 
 }
 
 void rgl_read(uint32_t* out, int pitch_px) {
+    rgl_flush();
     if (!g_ready || !g_fbo) return;
     uint32_t* tmp = malloc((size_t)g_w * g_h * 4);
     if (!tmp) return;
@@ -453,6 +658,7 @@ void rgl_read(uint32_t* out, int pitch_px) {
 }
 
 void rgl_read_window(unsigned char* rgb, int w, int h) {
+    rgl_flush();
     if (!g_ready) return;
     p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (g_es) {
@@ -469,6 +675,7 @@ void rgl_read_window(unsigned char* rgb, int w, int h) {
 }
 
 void rgl_present(int win_w, int win_h, const uint8_t* gamma, int pixels, int vp[4]) {
+    rgl_flush();
     if (!g_ready || !g_fbo || win_w <= 0 || win_h <= 0) return;
     /* seitenrichtig einpassen, mittig */
     int w = win_w, h = (int)((long long)win_w * g_h / g_w);

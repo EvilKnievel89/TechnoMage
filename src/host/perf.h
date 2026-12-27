@@ -16,6 +16,21 @@ enum {
     PERF_N
 };
 
+/* Anteile am Bild: Zeile ANTEILE je Sekunde, Mittel je Bild. Sie enthalten
+ * einander: TILES und LIST liegen im Spiel, STEADY und GL in LIST. */
+enum {
+    PART_TILES,         /* Kachelzeichner in FUN_004482e0 samt Projektion */
+    PART_LIST,          /* Tiefenliste umwandeln und zeichnen (FUN_00530e60) */
+    PART_STEADY,        /* ruhige Eckpunkte: Punkte verschmelzen */
+    PART_GL,            /* rgl_draw_clamp, also der Treiber */
+    PART_UI,            /* neue Menues, Anzeigen */
+    PART_PRESENT,       /* Bildausgabe ohne Puffertausch */
+    PART_GPU,           /* TM_GPU=1: danach auf die Grafikkarte warten */
+    PART_SWAP,          /* Puffertausch */
+    PART_N
+};
+void tm_perf_part(int part, int64_t t0);
+
 extern int tm_dx7_perf;                 /* --messen */
 int64_t tm_perf_begin(void);            /* 0, wenn die Messung aus ist */
 void tm_perf_end(int cat, int64_t t0);

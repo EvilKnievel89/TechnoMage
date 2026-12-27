@@ -211,9 +211,13 @@ int ud_init(const char* dir) {
 
 /* ------------------------------------------------------------ Bild */
 
-void ud_begin(float z) {
+static void size(void) {
     rgl_target_size(&g_W, &g_H);
     g_s = (float)g_H / 1080.0f;
+}
+
+void ud_begin(float z) {
+    size();
     g_z = z;
     g_a = 1.0f;
     g_n = 0;
@@ -228,8 +232,10 @@ void ud_begin_window(int w, int h) {
 
 void ud_end(void) {
     flush();
-    if (g_window) rgl_window(0, 0);
+    if (!g_window) return;
     g_window = 0;
+    rgl_window(0, 0);
+    size();                              /* ud_width gilt wieder fuers Bild: danach rechnen die Menues die Maus um */
 }
 
 float ud_width(void) {

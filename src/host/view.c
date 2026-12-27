@@ -22,11 +22,15 @@
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include "view.h"
 #include "display.h"
 #include "guest.h"
 #include "hcom.h"
 #include "menu.h"
+#include "shot.h"
+#include "boden.h"
+#include "steady.h"
 
 #define TILES     0x0055F420u      /* Kachelfenster N x N */
 #define TILE      2048
@@ -39,6 +43,7 @@
 #define R_SCALE    0x014FC7A8u
 static const uint32_t k_place[3] = { 0x014FC660u, 0x014FC658u, 0x014FC65Cu };
 static const uint32_t k_dist[3]  = { 0x014FC638u, 0x014FC640u, 0x014FC63Cu };
+#define CAM_AT     0x014F6C80u     /* Ort der Kamera, 3 x int32 */
 #define FARTHEST  0x10000          /* weiter weg rechnet das Spiel mit diesem Abstand */
 
 int tm_view_tiles_max;             /* gewuenschtes Fenster in Kacheln, 0 = Original */
@@ -90,16 +95,28 @@ void tm_view_tile(int32_t x, int32_t z, uint32_t turn) {
 
 void tm_view_tile_end(void) { g_tile = 0; }
 
+/* Figur oder ihr Schatten: Alle ihre Punkte liegen bei ihrem Ort (int32). Nur
+ * noetig, wenn sie weiter als 16 Kacheln von der Kamera weg sein kann. */
+static uint32_t g_object;
+
+void tm_view_object(uint32_t object) { g_object = tm_boden_far() ? object : 0; }
+
+/* Erst jetzt lesen: Teile einer Figur erben den Ort waehrend des Zeichnens */
+static int32_t object_at(int k) {
+    return (int32_t)(G32(g_object + 0x20 + 4 * (uint32_t)k) - G32(CAM_AT + 4 * (uint32_t)k));
+}
+
 static int32_t beside(int32_t v, int32_t to) {
     return to + (int16_t)(uint16_t)(uint32_t)(v - to);
 }
 
 unsigned tm_view_unwrap(int32_t p[][3], int n) {
     unsigned moved = 0;
-    if (!g_tile && n < 3) return 0;
-    for (int i = g_tile ? 0 : 1; i < n; i++)
+    int known = g_tile || g_object != 0;
+    if (!known && n < 3) return 0;
+    for (int i = known ? 0 : 1; i < n; i++)
         for (int k = 0; k < 3; k += 2) {
-            int32_t v = beside(p[i][k], g_tile ? g_at[k / 2] : p[0][k]);
+            int32_t v = beside(p[i][k], g_tile ? g_at[k / 2] : g_object ? object_at(k) : p[0][k]);
             if (v != p[i][k]) {
                 p[i][k] = v;
                 moved |= 1u << i;
@@ -115,6 +132,13 @@ unsigned tm_view_unwrap(int32_t p[][3], int n) {
  * bleiben hier in ihrer Richtung vom Bildmittelpunkt aus stehen. EDGE haelt
  * Produkte zweier Abstaende (Umlaufsinn einer Flaeche) unter 2^31. */
 #define EDGE 16000
+
+/* Ein einzelner Punkt wurde zurueckgeholt: FUN_0045a820 nimmt seine Tiefe auch
+ * von hier und ohne Pruefung als Platz in der Tiefenliste (1024 zu 8 Einheiten). */
+void tm_view_single(void) {
+    uint32_t dist = G32(G32(k_dist[0])) * 4;
+    G32(0x014FC72Cu) = dist < 8191 ? dist : 8191;
+}
 
 int tm_view_near(int i) {
     /* Weiter weg passt es immer: at < 2^17, also scale * at / dist < 2^15 */
@@ -194,12 +218,80 @@ void tm_view_lights(int on, uint32_t esp) {
 
 /* ---- Figuren ---- */
 
+/* Der neue Boden zeigt im Menueflug die ganze Karte (boden.c). Dort sollen auch
+ * alle Figuren stehen: Fuer die Dauer der Figurenschleife gilt die Karte als
+ * Fenster und der Umkreis als unbegrenzt, auch fuer die Rueckrufe der Figuren
+ * (+0x58, +0x5C). Alles ausserhalb der Schleife sieht das Fenster des Originals. */
+#define WINDOW     4
+static const uint32_t k_window[WINDOW] = { 0x0097D174u, 0x0097BD60u, 0x0097D0A0u, 0x0097BE80u };   /* x, z von; x, z bis */
+static int g_all;
+
+/* Testhilfe TM_FIGUREN=1: einmal je Sekunde, was die Figurenschleife zeichnet */
+static void count_figures(void) {
+    static int want = -1;
+    static unsigned last;
+    unsigned now = tm_test_ms() / 1000, all = G32(0x008169C0u), awake = 0, shown = 0, far_off = 0, deep = 0;
+    float m[9], t[3];
+    int w = (int)G32(0x014F6CE8u), h = (int)G32(0x014F6CECu);
+    if (want < 0) want = getenv("TM_FIGUREN") != NULL;
+    if (!want || now == last) return;
+    last = now;
+    tm_steady_view(m, t);
+    for (unsigned i = 0; i < all && i < 384; i++) {
+        uint32_t e = G32(G32(0x00810C80u) + 4 * i), flags = G32(e + 0xE0);
+        awake += flags >> 10 & 1;
+        if (!(flags & 0x800)) {
+            /* im Bild, aber hinter dem letzten Tiefenfach des Spiels? */
+            float o[3];
+            for (int r = 0; r < 3; r++) {
+                o[r] = t[r];
+                for (uint32_t k = 0; k < 3; k++) o[r] += m[3 * r + k] * (float)(int32_t)(G32(e + 0x20 + 4 * k) - G32(CAM_AT + 4 * k));
+            }
+            float s = 2.0f * (float)(int32_t)tm_focal(G32(R_SCALE)) / o[2];
+            deep += (flags & 0x400) && o[2] > 8192 && fabsf(o[0] * s) < (float)w / 2 && fabsf(o[1] * s) < (float)h / 2;
+            continue;
+        }
+        shown++;
+        far_off += abs((int32_t)(G32(e + 0x20) - G32(CAM_AT))) > 13 * TILE || abs((int32_t)(G32(e + 0x28) - G32(CAM_AT + 8))) > 13 * TILE;
+    }
+    fprintf(stderr, "[figuren] %u s: %u gesamt, %u im Fenster, %u im Bild, davon %u weiter als 13 Kacheln; %u Modelle; %u im Bild, aber zu weit weg\n",
+            now, all, awake, shown, far_off, G32(0x0080DFA0u), deep);
+}
+static uint32_t g_window_was[WINDOW];
+
+void tm_view_all(int on) {
+    if (on ? !tm_boden_far() : !g_all) return;
+    for (int i = 0; i < WINDOW; i++) {
+        if (on) g_window_was[i] = G32(k_window[i]);
+        G32(k_window[i]) = !on ? g_window_was[i] : i < 2 ? 0 : G32(i == 2 ? 0x0055F418u : 0x0055F41Cu) * TILE;
+    }
+    g_all = on;
+    if (!on) count_figures();
+}
+
+/* Beginn der Ausblendung am Fensterrand (0x97E18C). FUN_00511d20 rechnet sie
+ * fuer alles: Figuren und Schatten sollen fern zu sehen sein, Teilchen, Sterne
+ * und Aufdrucke muessen dort weiter verschwinden, denn ihre Punkte laufen nach
+ * 16 Kacheln ueber. Modelle rechnen mit int32 (0x511ECF). */
+uint32_t tm_view_fade(uint32_t from) { return g_object ? 1024 * TILE : from; }
+uint32_t tm_view_fade_model(uint32_t from) { return tm_boden_far() ? 1024 * TILE : from; }
+
+/* Funken (FUN_0051bd80) kennen weder Fenster noch Ausblendung: zu weit weg = 1,
+ * das Spiel entfernt sie dann wie die ausserhalb der Karte. */
+int tm_view_spark(uint32_t spark) {
+    if (!tm_boden_far()) return 0;
+    for (uint32_t k = 0; k < 12; k += 8)
+        if (abs((int32_t)(G32(spark + k) - G32(CAM_AT + k))) > 15 * TILE) return 1;
+    return 0;
+}
+
 /* Figuren weiter weg als +0xD8 (meist 13 Kacheln, 0 = immer da) ueberspringt
  * FUN_00457e10 ganz: Sie bewegen sich nicht und werden nicht gezeichnet. Der
  * Umkreis waechst hier mit dem Fenster, nur fuer diesen Vergleich. Der Wert
  * der Figur bleibt, denn neue Figuren erben ihn (0x45CDB7), und er steht im
  * Spielstand. */
 uint32_t tm_view_reach(uint32_t reach) {
+    if ((int32_t)reach > 0 && g_all) return 0x7FFFFFFFu;
     uint32_t n = G32(TILES);
     if (!g_orig || n <= g_orig || (int32_t)reach <= 0 || reach > 32 * TILE) return reach;
     return reach * n / g_orig;
