@@ -31,6 +31,8 @@
 #include "shot.h"
 #include "boden.h"
 #include "steady.h"
+#include "stadt.h"
+#include "fern.h"
 
 #define TILES     0x0055F420u      /* Kachelfenster N x N */
 #define TILE      2048
@@ -69,14 +71,24 @@ void tm_view_apply(void) {
     if (G32(TILES) != want) tm_menu_call(0x004476A0u, 1, &half);
 }
 
+int tm_view_wide(void) { return g_orig && G32(TILES) > g_orig; }
+
 /* ---- Polygonspeicher ---- */
 
 /* 0x598B54 zeigt auf 0x25800 Byte fuer alle Polygone eines Bildes; niemand
  * prueft das Ende. Mit 32 Kacheln waren in Welt 4 bis zu 92 % belegt, deshalb
  * hier ein eigener, groesserer Speicher. Der des Originals bleibt unbenutzt. */
+static uint32_t g_pool_len = 0x25800u;
+
+uint32_t tm_view_pool_left(void) {
+    uint32_t used = G32(0x0059DE10u) - G32(0x00598B54u);
+    return used < g_pool_len ? g_pool_len - used : 0;
+}
+
 uint32_t tm_view_pool(uint32_t orig) {
     uint8_t* p = hc_alloc(TM_VIEW_POOL + 16);
     if (!p) return orig;
+    g_pool_len = TM_VIEW_POOL;
     return (GVA(p) + 15u) & ~15u;
 }
 
@@ -99,7 +111,10 @@ void tm_view_tile_end(void) { g_tile = 0; }
  * noetig, wenn sie weiter als 16 Kacheln von der Kamera weg sein kann. */
 static uint32_t g_object;
 
-void tm_view_object(uint32_t object) { g_object = tm_boden_far() ? object : 0; }
+/* Zeigt dieses Bild Figuren und Modelle bis zum Bildrand? */
+static int far_on(void) { return tm_boden_far() || tm_fern_mode() == 2; }
+
+void tm_view_object(uint32_t object) { g_object = object && far_on() ? object : 0; }
 
 /* Erst jetzt lesen: Teile einer Figur erben den Ort waehrend des Zeichnens */
 static int32_t object_at(int k) {
@@ -191,17 +206,28 @@ static int lights_fit(int32_t x, int32_t z, int32_t size) {
     return all <= 32 && near_ <= 16;
 }
 
+static struct { int32_t x, z, size; int ok; } g_lights;    /* Fenster der letzten Sammlung */
+
+int tm_view_light_window(int32_t* x, int32_t* z, int32_t* size) {
+    *x = g_lights.x; *z = g_lights.z; *size = g_lights.size;
+    return g_lights.ok;
+}
+
 void tm_view_lights(int on, uint32_t esp) {
     static uint32_t saved;
     if (!on) {
+        g_lights.size = (int32_t)G32(TILES) * TILE;
         if (saved) G32(TILES) = saved;
         saved = 0;
         return;
     }
     uint32_t n = G32(TILES);
+    int32_t x = (int32_t)G32(esp), z = (int32_t)G32(esp + 4);
+    g_lights.x = x;
+    g_lights.z = z;
+    g_lights.ok = 1;
     if (!g_orig || n <= g_orig || !G32(LIGHT_MODE))
         return;
-    int32_t x = (int32_t)G32(esp), z = (int32_t)G32(esp + 4);
     uint32_t w = n;
     while (w > g_orig) {
         int32_t d = (int32_t)(n - w) * (TILE / 2);
@@ -210,8 +236,8 @@ void tm_view_lights(int on, uint32_t esp) {
     }
     if (w < g_orig) w = g_orig;
     if (w == n) return;
-    G32(esp) = (uint32_t)(x + (int32_t)(n - w) * (TILE / 2));
-    G32(esp + 4) = (uint32_t)(z + (int32_t)(n - w) * (TILE / 2));
+    G32(esp) = (uint32_t)(g_lights.x = x + (int32_t)(n - w) * (TILE / 2));
+    G32(esp + 4) = (uint32_t)(g_lights.z = z + (int32_t)(n - w) * (TILE / 2));
     G32(TILES) = w;
     saved = n;
 }
@@ -274,7 +300,7 @@ void tm_view_all(int on) {
  * und Aufdrucke muessen dort weiter verschwinden, denn ihre Punkte laufen nach
  * 16 Kacheln ueber. Modelle rechnen mit int32 (0x511ECF). */
 uint32_t tm_view_fade(uint32_t from) { return g_object ? 1024 * TILE : from; }
-uint32_t tm_view_fade_model(uint32_t from) { return tm_boden_far() ? 1024 * TILE : from; }
+uint32_t tm_view_fade_model(uint32_t from) { return far_on() ? 1024 * TILE : from; }
 
 /* Funken (FUN_0051bd80) kennen weder Fenster noch Ausblendung: zu weit weg = 1,
  * das Spiel entfernt sie dann wie die ausserhalb der Karte. */
@@ -286,12 +312,13 @@ int tm_view_spark(uint32_t spark) {
 }
 
 /* Figuren weiter weg als +0xD8 (meist 13 Kacheln, 0 = immer da) ueberspringt
- * FUN_00457e10 ganz: Sie bewegen sich nicht und werden nicht gezeichnet. Der
- * Umkreis waechst hier mit dem Fenster, nur fuer diesen Vergleich. Der Wert
- * der Figur bleibt, denn neue Figuren erben ihn (0x45CDB7), und er steht im
- * Spielstand. */
+ * FUN_00457e10 ganz: Sie bewegen sich nicht und werden nicht gezeichnet. Im
+ * Spiel bleibt es dabei (Gegner wachen wie im Original auf, Entscheidung des
+ * Nutzers); die fernen zeichnet fern.c. Im Menueflug waechst der Umkreis, nur
+ * fuer diesen Vergleich: mit neuem Boden unbegrenzt, sonst mit dem Fenster. */
 uint32_t tm_view_reach(uint32_t reach) {
     if ((int32_t)reach > 0 && g_all) return 0x7FFFFFFFu;
+    if (!tm_stadt_on()) return reach;
     uint32_t n = G32(TILES);
     if (!g_orig || n <= g_orig || (int32_t)reach <= 0 || reach > 32 * TILE) return reach;
     return reach * n / g_orig;

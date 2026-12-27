@@ -7,6 +7,7 @@
  * Kacheln und Modellen des Spiels, auf der Grafikkarte statt als Kachelfenster
  * des Originals. In allen Leveln und hinter dem Hauptmenue. */
 extern int tm_boden_on;                         /* [Anzeige] NeuerBoden; F10, im Hauptmenue auch F8 */
+extern int tm_boden_rim;                        /* [Anzeige] Kartenrand: Boden ueber das Ende der Karte hinaus */
 void tm_boden_init(int on);
 void tm_boden_key(int play);                    /* play: gilt auch im Spiel (F10) */
 
@@ -14,6 +15,7 @@ void tm_boden_key(int play);                    /* play: gilt auch im Spiel (F10
  * sichtbaren Flaechen. Rueckgabe: Zeilen, die das Original noch zeichnet. */
 uint32_t tm_boden_rows(uint32_t rows);
 int  tm_boden_far(void);                        /* dieses Bild zeigt alle Figuren (Menueflug) */
+int  tm_boden_play(void);                       /* dasselbe im Spiel (fern.c) */
 void tm_boden_done(void);                       /* nach der letzten Kachelzeile */
 
 /* Um das Zeichnen der Tiefenliste; before vor jedem Zeichenbefehl des Spiels

@@ -46,6 +46,11 @@
  * neue Farben. Drei Level (Krypta, Hive, Turm) schalten beim Laufen zwischen
  * zwei Ebenen der Karte um (MAP_UPPER): auch das nur geaenderte Kacheln.
  * Alles neu gibt es nur bei neuer Karte oder neuen Modellen.
+ *
+ * Kartenrand (Phase 8): Im breiten Bild sieht man ueber das Ende der Karte, der
+ * Boden brach dort vor dem einfarbigen Hintergrund gerade ab. Ist die Karte
+ * ringsum mit flachen Kacheln geschlossen, geht sie jetzt nach aussen weiter
+ * (add_rim). Nur ein Bild: Karte, Hoehen und Kollision des Spiels bleiben.
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -128,6 +133,7 @@ typedef struct {
     uint8_t corners, page, blend;   /* 3 oder 4; blend: 0 deckend, sonst Mischart + 1 */
     uint8_t turn, set;              /* Drehung der Kachel, Lichttabelle */
     uint8_t dead;                   /* gehoert zu einem frueheren Zustand der Kachel */
+    uint8_t rim_copy;               /* liegt jenseits des Kartenrands, tile ist das Vorbild; Lampen wirken nicht */
     uint32_t move;                  /* 0 = steht still, sonst Nummer in g_move + 1 */
 } face_t;
 /* Zustand einer Kachel: die sichtbaren Bits ihrer beiden Woerter, Pruefsumme der
@@ -144,7 +150,7 @@ typedef struct { float pos[3], first[3], sum[3]; int n; uint8_t open, used; int3
 typedef struct { float lo[3], hi[3]; uint32_t from, to; } chunk_t;
 typedef struct { uint32_t va, len; } span_t;
 
-int tm_boden_on;
+int tm_boden_on, tm_boden_rim;
 
 static face_t* g_face;
 static uint32_t g_nface, g_capface;
@@ -179,6 +185,7 @@ static uint8_t* g_copy;
 static uint32_t g_ncopy, g_capcopy;
 static uint32_t g_w;                /* Breite der Karte */
 static uint32_t g_upper;            /* 1: das Netz zeigt die zweite Ebene */
+static int g_rim;                   /* tm_boden_rim beim Bauen */
 
 /* Auswahl des Bildes */
 typedef struct { uint32_t face; uint16_t bucket; } pick_t;
@@ -278,7 +285,7 @@ enum { SAME_MAP, NEW_LIGHT, NEW_MAP };
 static int compare(void) {
     uint8_t* c = g_copy;
     int light = 0;
-    if (!g_nspan || g_span[0].va != G32(MAP_CELLS) || g_w != G32(MAP_W) || g_span[0].len != g_w * G32(MAP_H) * 8) return NEW_MAP;
+    if (!g_nspan || g_rim != tm_boden_rim || g_span[0].va != G32(MAP_CELLS) || g_w != G32(MAP_W) || g_span[0].len != g_w * G32(MAP_H) * 8) return NEW_MAP;
     for (uint32_t i = 1; i < g_nspan; i++) {
         c += g_span[i - 1].len;
         if (!memcmp(GP(const void*, g_span[i].va), c, g_span[i].len)) continue;
@@ -410,6 +417,9 @@ static uint32_t intensity(uint32_t lit, int corners, int k) {
     return corners == 4 ? (lit >> (4 * k) & 15) * 0x200u : (lit >> (5 * k) & 31) * 0x100u;
 }
 
+/* Kachel, zu der die naechsten Flaechen gehoeren: sie selbst (-1) oder ihr Vorbild */
+static int32_t g_copy_of = -1;
+
 /* Eine Flaeche des Modells: Ecken je 8 Byte (x, y, z, Normale), danach je Ecke
  * ein Wort (u, v, Zusatz; Zusatz der zweiten = Texturseite, der letzten = Licht) */
 static int add_face(uint32_t src, int nc, int tx, int cy, int tz, int turn, uint32_t set) {
@@ -427,7 +437,8 @@ static int add_face(uint32_t src, int nc, int tx, int cy, int tz, int turn, uint
     f->page = (uint8_t)(page >> 9);
     f->corners = (uint8_t)nc;
     f->src = src;
-    f->tile = (uint32_t)tz * g_w + (uint32_t)tx;
+    f->rim_copy = g_copy_of >= 0;
+    f->tile = f->rim_copy ? (uint32_t)g_copy_of : (uint32_t)tz * g_w + (uint32_t)tx;
     f->turn = (uint8_t)turn;
     f->set = (uint8_t)set;
     f->blend = semi ? (uint8_t)((page >> 5 & 3) + 1) : 0;
@@ -798,7 +809,7 @@ static int gap_beside(const face_t* f, int32_t ia, int32_t ib, int32_t out[ON_ED
 
 /* Zaehlt mit, wo offene Kanten sind: beim Umbau einzelner Kacheln nur ringsum */
 static int counts(const face_t* f, uint32_t first) {
-    return !f->blend && !f->dead && (!first || g_changed[f->tile]);
+    return !f->blend && !f->dead && (!first || f->rim_copy || g_changed[f->tile]);
 }
 
 /* Fuer die Flaechen ab first */
@@ -945,6 +956,16 @@ static void mark_touching(int tx, int tz, int32_t state) {
         }
 }
 
+/* Flaechen des Modells no auf der Kachel tx,tz */
+static int add_model(uint32_t no, int tx, int cy, int tz, int turn, uint32_t set) {
+    uint32_t model = G32(MODELS + 4 * no);
+    for (uint32_t i = 0; i < G8(model); i++)
+        if (!add_face(G32(model + 4) + i * TRI_SIZE, 3, tx, cy, tz, turn, set)) return 0;
+    for (uint32_t i = 0; i < G8(model + 1); i++)
+        if (!add_face(G32(model + 8) + i * QUAD_SIZE, 4, tx, cy, tz, turn, set)) return 0;
+    return 1;
+}
+
 /* Kachel in ihrem jetzigen Zustand: einen bekannten wieder einschalten oder
  * die Flaechen anhaengen */
 static int add_tile(int tx, int tz) {
@@ -968,11 +989,7 @@ static int add_tile(int tx, int tz) {
     g_state[n].around = near_by;
     g_state[n].from = g_nface;
     int cy = (int)(cell >> 4 & 0x3Fu) * 0x200, turn = (int)(cell >> 10 & 3);
-    uint32_t model = G32(MODELS + 4 * no);
-    for (uint32_t i = 0; i < G8(model); i++)
-        if (!add_face(G32(model + 4) + i * TRI_SIZE, 3, tx, cy, tz, turn, seen[0] >> 3 & 1)) return 0;
-    for (uint32_t i = 0; i < G8(model + 1); i++)
-        if (!add_face(G32(model + 8) + i * QUAD_SIZE, 4, tx, cy, tz, turn, seen[0] >> 3 & 1)) return 0;
+    if (!add_model(no, tx, cy, tz, turn, seen[0] >> 3 & 1)) return 0;
     g_state[n].to = g_nface;
     for (int a = 0; a < 3; a++) {
         g_state[n].lo[a] = 1e9f;
@@ -997,6 +1014,16 @@ static void send_colors(void) {
 
 static unsigned g_stacked, g_open;
 
+static int new_chunk(uint32_t from) {
+    if (g_nface == from) return 1;
+    if (!grow((void**)&g_chunk, &g_capchunk, g_nchunk + 1, sizeof *g_chunk)) return 0;
+    chunk_t* c = &g_chunk[g_nchunk++];
+    for (int k = 0; k < 3; k++) { c->lo[k] = 1e9f; c->hi[k] = -1e9f; }
+    c->from = from;
+    c->to = g_nface;
+    return 1;
+}
+
 /* Flaechen der Kacheln mit g_changed == which (0: alle) anhaengen, je Kartenteil zusammen */
 static int add_tiles(int which) {
     int w = (int)g_w, h = (int)G32(MAP_H);
@@ -1006,14 +1033,128 @@ static int add_tiles(int which) {
             for (int tz = bz; tz < bz + CHUNK && tz < h; tz++)
                 for (int tx = bx; tx < bx + CHUNK && tx < w; tx++)
                     if ((!which || g_changed[tz * w + tx] == which) && !add_tile(tx, tz)) return 0;
-            if (g_nface == from) continue;
-            if (!grow((void**)&g_chunk, &g_capchunk, g_nchunk + 1, sizeof *g_chunk)) return 0;
-            chunk_t* c = &g_chunk[g_nchunk++];
-            for (int k = 0; k < 3; k++) { c->lo[k] = 1e9f; c->hi[k] = -1e9f; }
-            c->from = from;
-            c->to = g_nface;
+            if (!new_chunk(from)) return 0;
         }
     return 1;
+}
+
+/* ---- Kartenrand */
+#define RIM        16               /* Kacheln nach aussen; gerechnet: 8 reichen fuer 21:9, 16 fuer 32:9 */
+enum { NO_TILE, FLAT_TILE, OTHER_TILE, OUTSIDE };
+
+static uint32_t cell_word(int x, int z) {
+    return G32(G32(MAP_CELLS) + ((uint32_t)z * g_w + (uint32_t)x) * 8 + (G32(MAP_UPPER) ? 4 : 0));
+}
+
+/* Ein ebenes Modell, das seine Kachel ganz bedeckt? */
+static int flat_model(uint32_t no) {
+    int lo[3] = { 32767, 32767, 32767 }, hi[3] = { -32768, -32768, -32768 };
+    if (!no || !model_ok(no)) return NO_TILE;
+    uint32_t model = G32(MODELS + 4 * no), nt = G8(model), nq = G8(model + 1);
+    if (!nt && !nq) return NO_TILE;
+    for (uint32_t i = 0; i < nt + nq; i++) {
+        uint32_t p = i < nt ? G32(model + 4) + i * TRI_SIZE : G32(model + 8) + (i - nt) * QUAD_SIZE;
+        for (uint32_t k = 0; k < (i < nt ? 3u : 4u); k++)
+            for (uint32_t a = 0; a < 3; a++) {
+                int v = (int16_t)G16(p + 8 * k + 2 * a);
+                if (v < lo[a]) lo[a] = v;
+                if (v > hi[a]) hi[a] = v;
+            }
+    }
+    return hi[1] - lo[1] <= 64 && hi[0] - lo[0] >= 2000 && hi[2] - lo[2] >= 2000 ? FLAT_TILE : OTHER_TILE;
+}
+
+/* Level, deren aeusserste Kacheln leer sind, obwohl der Boden weitergehen soll:
+ * nur der Canyon. Ueberall sonst (Himmel, Schlucht, Lava, Schnee) gehoert die
+ * Leere zum Level. */
+static int open_ground(void) {
+    uint32_t s = G32(STAGE_NOW);
+    return G32(WORLD_NOW) == 5 && s >= 1 && s <= 4;
+}
+
+/* Den Boden ueber das Ende der Karte hinaus fortsetzen. Vorbild ist eine der
+ * naechsten Kacheln am Rand, welche, entscheidet der Ort (sonst entstuenden
+ * Streifen). Im Canyon ergeben erst 2x2 Kacheln ein Muster: ganze Bloecke. */
+static int add_rim(void) {
+    int w = (int)g_w, h = (int)G32(MAP_H), W = w + 2 * RIM, H = h + 2 * RIM, ring = 0, even = 0, ok = 0, nedge = 0, open = open_ground();
+    int size = open ? 2 : 1;
+    uint8_t* kind = malloc((size_t)W * (size_t)H);
+    int32_t* todo = malloc((size_t)W * (size_t)H * sizeof *todo);
+    if (!kind || !todo) goto done;
+    memset(kind, OUTSIDE, (size_t)W * (size_t)H);
+#define KIND(x, z) kind[((z) + RIM) * W + (x) + RIM]
+    for (int z = 0; z < h; z++)
+        for (int x = 0; x < w; x++) {
+            KIND(x, z) = (uint8_t)flat_model(cell_word(x, z) >> 22);
+            if (x && z && x < w - 1 && z < h - 1) continue;
+            ring++;
+            even += KIND(x, z) == FLAT_TILE;
+        }
+    ok = 1;
+    if (!open && even * 100 < ring * 95) goto done;
+    if (open) {                                 /* leere Kacheln, die mit dem Rand zusammenhaengen */
+        int n = 0;
+        for (int z = -1; z <= h; z++)
+            for (int x = -1; x <= w; x++)
+                if (x < 0 || z < 0 || x == w || z == h) todo[n++] = (z + RIM) * W + x + RIM;
+        while (n) {
+            int i = todo[--n];
+            const int next[4] = { i - 1, i + 1, i - W, i + W };
+            for (int k = 0; k < 4; k++)         /* aussen ist schon alles OUTSIDE, also bleibt i im Feld */
+                if (kind[next[k]] == NO_TILE) { kind[next[k]] = OUTSIDE; todo[n++] = next[k]; }
+        }
+    }
+    /* Vorbilder: eben, gleich hoch, neben dem Ende */
+    for (int z = 0; z + size <= h; z += size)
+        for (int x = 0; x + size <= w; x += size) {
+            int use = 1, beside = 0;
+            for (int k = 0; k < size * size; k++)
+                use &= KIND(x + k % size, z + k / size) == FLAT_TILE && !((cell_word(x + k % size, z + k / size) ^ cell_word(x, z)) & 0x3F0u);
+            for (int b = -1; use && b <= size; b++)
+                for (int a = -1; a <= size; a++) beside |= KIND(x + a, z + b) == OUTSIDE;
+            if (use && beside) todo[nedge++] = z * w + x;
+        }
+    for (int bz = -RIM; nedge && bz < h + RIM; bz += CHUNK)
+        for (int bx = -RIM; bx < w + RIM; bx += CHUNK) {
+            uint32_t from = g_nface;
+            for (int z = bz; z < bz + CHUNK && z < h + RIM; z += size)
+                for (int x = bx; x < bx + CHUNK && x < w + RIM; x += size) {
+                    int any = 0, best = 0, least = 1 << 30, count = 0, pick;
+                    for (int k = 0; k < size * size; k++)
+                        any |= x + k % size < w + RIM && z + k / size < h + RIM && KIND(x + k % size, z + k / size) == OUTSIDE;
+                    if (!any) continue;
+                    for (int i = 0; i < nedge; i++) {
+                        int a = todo[i] % w - x, b = todo[i] / w - z, d = a * a + b * b;
+                        if (d < least) { least = d; best = todo[i]; }
+                    }
+#define LIKE(i) (abs(todo[i] % w - best % w) <= 4 * size && abs(todo[i] / w - best / w) <= 4 * size && \
+                 !((cell_word(todo[i] % w, todo[i] / w) ^ cell_word(best % w, best / w)) & 0x3F0u))
+                    for (int i = 0; i < nedge; i++) count += LIKE(i);
+                    uint32_t mix = ((uint32_t)(x + 64) * 0x9E3779B1u) ^ ((uint32_t)(z + 64) * 0x85EBCA77u);
+                    mix = (mix ^ mix >> 15) * 0x2C1B3C6Du;
+                    pick = (int)((mix ^ mix >> 13) % (uint32_t)count);
+                    for (int i = 0; i < nedge; i++)
+                        if (LIKE(i) && !pick--) { best = todo[i]; break; }
+#undef LIKE
+                    for (int k = 0; k < size * size; k++) {
+                        int a = k % size, b = k / size, fx = best % w + a, fz = best / w + b;
+                        if (x + a >= w + RIM || z + b >= h + RIM || KIND(x + a, z + b) != OUTSIDE) continue;
+                        uint32_t c = cell_word(fx, fz);
+                        if (!mark_group()) { ok = 0; goto done; }
+                        g_copy_of = fz * w + fx;
+                        ok = add_model(c >> 22, x + a, (int)(c >> 4 & 0x3Fu) * 0x200, z + b, (int)(c >> 10 & 3),
+                                       G32(G32(MAP_CELLS) + (uint32_t)g_copy_of * 8) >> 3 & 1);
+                        g_copy_of = -1;
+                        if (!ok) goto done;
+                    }
+                }
+            if (!new_chunk(from)) { ok = 0; goto done; }
+        }
+#undef KIND
+done:
+    free(kind);
+    free(todo);
+    return ok;
 }
 
 /* Das Netz bauen oder um die geaenderten Kacheln erweitern */
@@ -1024,6 +1165,9 @@ static int lay(int all) {
     g_stacked = g_open = 0;
     if (all) {
         if (!add_tiles(0)) return 0;
+        uint32_t own = g_nface;
+        if (tm_boden_rim && !add_rim()) return 0;
+        if (g_nface > own) fprintf(stderr, "[boden] Kartenrand: %u Flaechen dazu\n", g_nface - own);
     } else {
         for (int k = 0; k < 2; k++) {           /* was am alten und was am neuen Zustand liegt */
             for (int i = 0; i < w * h; i++) if (g_changed[i] == 1) mark_touching(i % w, i / w, g_now[i]);
@@ -1063,6 +1207,7 @@ static int build(void) {
     int64_t t0 = ticks();
     g_w = (uint32_t)w;
     g_upper = G32(MAP_UPPER) != 0;
+    g_rim = tm_boden_rim;
     g_nface = g_nvert = g_ntri = g_npoint = g_nchunk = g_nspan = g_ncopy = g_nmove = g_nstate = 0;
     g_split = 0;
     memset(g_slot, 0xFF, sizeof g_slot);
@@ -1257,6 +1402,8 @@ static void lamps(void) {
     }
 }
 
+static uint64_t lamps_on(const face_t* f) { return f->rim_copy ? 0 : g_lit[f->tile]; }
+
 /* Farbe einer Ecke mit den Lampen ihrer Kachel */
 static uint32_t lit_color(const face_t* f, int k) {
     uint32_t tx = f->tile % g_w, tz = f->tile / g_w, va = G32(MAP_CELLS) + f->tile * 8;
@@ -1265,7 +1412,7 @@ static uint32_t lit_color(const face_t* f, int k) {
     int turn = (int)(cell >> 10 & 3), light = (int)intensity(G16(f->src + 12u * f->corners - 2), f->corners, k), sum[3];
     uint32_t from = light_at(G8(f->src + 8 * (uint32_t)k + 6), low >> 3 & 1, turn);
     for (uint32_t a = 0; a < 3; a++) sum[a] = (int16_t)G16(from + 2 * a) * light >> 12;
-    uint64_t on = g_lit[f->tile];
+    uint64_t on = lamps_on(f);
     for (int i = 0; i < g_nlamp; i++) {
         if (!(on >> i & 1)) continue;
         const lamp_t* l = &g_lamp[i];
@@ -1284,7 +1431,7 @@ static uint32_t lit_color(const face_t* f, int k) {
 }
 
 /* Muss die Flaeche je Bild gerechnet werden? */
-static int is_live(const face_t* f) { return f->move || g_lit[f->tile]; }
+static int is_live(const face_t* f) { return f->move || lamps_on(f); }
 
 /* Flaeche fuer dieses Bild rechnen: zwei Bereiche von Ecken in g_live.
  * at: wo sie dort beginnen */
@@ -1312,7 +1459,7 @@ static int make_live(const face_t* f, uint32_t at[2]) {
             uint32_t light = intensity(G16(f->src + 12u * f->corners - 2), f->corners, k);
             color[k] >>= 24;
             for (uint32_t a = 0; a < 3; a++) color[k] = color[k] << 8 | bright((int16_t)G16(PULSE + 2 * a), light);
-        } else if (g_lit[f->tile]) color[k] = lit_color(f, k);
+        } else if (lamps_on(f)) color[k] = lit_color(f, k);
     }
     for (int h = 0; moves && h < f->corners - 2; h++) {
         uint8_t u[3], v[3];
@@ -1515,9 +1662,10 @@ uint32_t tm_boden_rows(uint32_t rows) {
     return g_both ? rows : 0;
 }
 
-/* Ferne Figuren vorerst nur im Menueflug: Im Spiel weckt die Figurenschleife
- * Gegner (Phase 7) */
+/* Im Menueflug laufen alle Figuren mit. Im Spiel wuerde das Gegner wecken, dort
+ * zeichnet fern.c die fernen nur. */
 int tm_boden_far(void) { return g_ready && !g_window && !g_few && tm_stadt_on(); }
+int tm_boden_play(void) { return g_ready && !g_window && !g_few && !tm_stadt_on(); }
 
 void tm_boden_done(void) { g_to = G32(PRIM_NEXT); }
 

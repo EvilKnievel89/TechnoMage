@@ -53,7 +53,9 @@
     X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer) \
     X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus) X(PFNGLDELETEFRAMEBUFFERSPROC, glDeleteFramebuffers) \
     X(PFNGLDELETERENDERBUFFERSPROC, glDeleteRenderbuffers) X(PFNGLACTIVETEXTUREPROC, glActiveTexture) \
-    X(PFNGLDRAWELEMENTSPROC, glDrawElements) X(PFNGLUNIFORM4FVPROC, glUniform4fv)
+    X(PFNGLDRAWELEMENTSPROC, glDrawElements) X(PFNGLUNIFORM4FVPROC, glUniform4fv) \
+    X(PFNGLBLITFRAMEBUFFERPROC, glBlitFramebuffer) X(PFNGLGETINTEGERVPROC, glGetIntegerv) \
+    X(PFNGLRENDERBUFFERSTORAGEMULTISAMPLEPROC, glRenderbufferStorageMultisample)
 
 #define DECL(t, n) static t p_##n;
 GLFUNCS(DECL)
@@ -65,9 +67,15 @@ static int g_es;                /* OpenGL ES 3 */
 
 static int g_ready;
 static GLuint g_prog[3], g_mvao[2], g_mvbo[2], g_mcbo, g_mibo, g_pprog, g_vao, g_pvao, g_vbo, g_cbo, g_fbo, g_color, g_depth, g_blit_tex, g_lut;
+static GLuint g_ms_fbo, g_ms_color, g_ms_depth;     /* Zielbild mit mehreren Abtastpunkten (rgl_smooth) */
+static int g_ms_now;                    /* bind_target: es wird gerade dorthin gezeichnet */
+static int g_ms_dirty;                  /* neuer als g_color */
+static int g_ms_bad;                    /* hat nicht geklappt, nicht weiter versuchen */
+int rgl_smooth, rgl_cover = 1, rgl_many;
+int rgl_calm(void) { return !g_es && (rgl_smooth || rgl_many); }
 static int g_w, g_h;
 static int g_win_w, g_win_h;             /* rgl_window */
-static struct { GLint size, tex, hastex, c, a, tf, atest, aref, z; } g_u[3];   /* [1] = rgl_depth an, [2] = Netz */
+static struct { GLint size, tex, hastex, c, a, tf, atest, aref, z, many, cover; } g_u[3];   /* [1] = rgl_depth an, [2] = Netz */
 static struct { GLint eye, m, depth, lens, clamp; } um;
 static int g_dep;
 static float g_per, g_near;
@@ -79,8 +87,11 @@ static const char* k_vs =
     "layout(location=2) in vec2 a_uv;\n"
     "layout(location=3) in vec4 a_clamp;\n"   /* Texturbereich u0,v0,u1,v1 (rgl_draw_clamp) */
     "uniform vec2 u_size;\n"
-    "out vec4 v_col;\n"
-    "out vec2 v_uv;\n"
+    "RAND out vec4 v_col;\n"
+    "RAND out vec2 v_uv;\n"
+    "#ifndef EINFACH\n"
+    "out vec2 v_step;\n"
+    "#endif\n"
     "flat out vec4 v_clamp;\n"
     "void main() {\n"
     "  float w = a_pos.w > 0.0 ? 1.0 / a_pos.w : 1.0;\n"
@@ -89,6 +100,9 @@ static const char* k_vs =
     "  PUNKT\n"
     "  v_col = a_col.bgra;\n"   /* D3DCOLOR 0xAARRGGBB liegt als B,G,R,A im Speicher */
     "  v_uv = a_uv;\n"
+    "#ifndef EINFACH\n"
+    "  v_step = a_uv;\n"
+    "#endif\n"
     "  v_clamp = a_clamp;\n"
     "}\n";
 
@@ -117,8 +131,11 @@ static const char* k_mvs =
     "uniform vec4 u_depth;\n"
     "uniform vec3 u_lens;\n"
     "uniform int u_clamp;\n"
-    "out vec4 v_col;\n"
-    "out vec2 v_uv;\n"
+    "RAND out vec4 v_col;\n"
+    "RAND out vec2 v_uv;\n"
+    "#ifndef EINFACH\n"
+    "out vec2 v_step;\n"
+    "#endif\n"
     "flat out vec4 v_clamp;\n"
     "void main() {\n"
     "  vec4 p = vec4(a_pos.xyz - u_eye, 1.0);\n"
@@ -128,12 +145,31 @@ static const char* k_mvs =
     "  PUNKT\n"
     "  v_col = a_col.bgra;\n"
     "  v_uv = a_uv;\n"
+    "#ifndef EINFACH\n"
+    "  v_step = a_uv;\n"
+    "#endif\n"
     "  v_clamp = u_clamp != 0 ? a_clamp : vec4(-1e4, -1e4, 1e4, 1e4);\n"
     "}\n";
 
+/* centroid: Am Rand eines Dreiecks liegt die Bildpunktmitte oft ausserhalb. Mit
+ * mehreren Abtastpunkten wuerde dort ueber den Texturrand hinaus gelesen (helle
+ * und dunkle Punkte an Flaechengrenzen). v_step ist dieselbe Stelle ohne das,
+ * nur fuer die Schrittweite von Bildpunkt zu Bildpunkt.
+ * u_many: Fallen mehrere Texel auf einen Bildpunkt, liest eine Probe nur einen
+ * davon, und bei jeder Bewegung einen anderen (Flimmern). Das Mittel aus vier
+ * Proben auf einem gedrehten Quadrat steht ruhiger; der Uebergang ab 1/2 Texel
+ * ist weich. Keine Mipmaps: Die Bilder liegen dicht an dicht auf ungeraden
+ * Stellen der Texturseiten, Stufen liefen ineinander (NOTES Phase 8).
+ * u_cover: Alpha wird zum Anteil der Abtastpunkte, die zaehlen, auf einen
+ * Bildpunkt Breite geschaerft; die Schwelle bleibt, wo der Alpha-Test sie hat.
+ * EINFACH (OpenGL ES) laesst u_many und u_cover weg: Schon die abgeschalteten
+ * Zweige kosteten auf dem Samsung A52s rund 10 % der Bilder (NOTES Phase 9). */
 static const char* k_fs =
-    "in vec4 v_col;\n"
-    "in vec2 v_uv;\n"
+    "RAND in vec4 v_col;\n"
+    "RAND in vec2 v_uv;\n"
+    "#ifndef EINFACH\n"
+    "in vec2 v_step;\n"
+    "#endif\n"
     "flat in vec4 v_clamp;\n"
     "out vec4 o;\n"
     "uniform sampler2D u_tex;\n"
@@ -143,6 +179,9 @@ static const char* k_fs =
     "uniform vec4 u_tf;\n"
     "uniform int u_atest;\n"
     "uniform float u_aref;\n"
+    "uniform int u_many;\n"
+    "uniform int u_cover;\n"
+    "vec4 at(vec2 uv) { return textureLod(u_tex, clamp(uv, v_clamp.xy, v_clamp.zw), 0.0); }\n"
     "vec4 arg(int a, vec4 t) {\n"
     "  int s = a & 15;\n"
     "  vec4 r = s == 2 ? t : (s == 3 ? u_tf : v_col);\n"
@@ -163,8 +202,25 @@ static const char* k_fs =
     "}\n"
     "void main() {\n"
     "  vec4 t = u_hastex != 0 ? texture(u_tex, clamp(v_uv, v_clamp.xy, v_clamp.zw)) : vec4(1.0);\n"
+    "#ifndef EINFACH\n"
+    "  if (u_many != 0) {\n"
+    "    vec2 dx = dFdx(v_step), dy = dFdy(v_step);\n"
+    "    vec2 size = vec2(textureSize(u_tex, 0));\n"
+    "    float k = clamp(2.0 * max(length(dx * size), length(dy * size)) - 1.0, 0.0, 1.0);\n"
+    "    dx *= k * 0.125;\n"
+    "    dy *= k * 0.125;\n"
+    "    if (k > 0.0) t = 0.25 * (at(v_uv - dx - 3.0 * dy) + at(v_uv + 3.0 * dx - dy) + at(v_uv + dx + 3.0 * dy) + at(v_uv - 3.0 * dx + dy));\n"
+    "  }\n"
+    "#endif\n"
     "  vec3 c = op(u_c.x, arg(u_c.y, t), arg(u_c.z, t)).rgb;\n"
     "  float a = op(u_a.x, arg(u_a.y, t), arg(u_a.z, t)).a;\n"
+    "#ifndef EINFACH\n"
+    "  float wide = max(fwidth(a), 0.004);\n"
+    "  if (u_cover != 0) {\n"
+    "    a = clamp((a - u_aref / 255.0) / wide + 0.5, 0.0, 1.0);\n"
+    "    if (a <= 0.0) discard;\n"
+    "  } else\n"
+    "#endif\n"
     "  if (u_atest != 0) {\n"
     "    float v = floor(a * 255.0 + 0.5);\n"
     "    bool p = u_atest == 1 ? false : u_atest == 2 ? v < u_aref : u_atest == 3 ? v == u_aref :\n"
@@ -210,8 +266,8 @@ static const char* k_pfs =
 
 /* In OpenGL ES ist die Punktgroesse ohne Zuweisung unbestimmt, im Kern-Profil
  * gilt glPointSize (1). */
-static const char* k_head = "#version 330 core\n#define PUNKT\n";
-static const char* k_head_es = "#version 300 es\n#define PUNKT gl_PointSize = 1.0;\n"
+static const char* k_head = "#version 330 core\n#define RAND centroid\n#define PUNKT\n";
+static const char* k_head_es = "#version 300 es\n#define EINFACH\n#define RAND\n#define PUNKT gl_PointSize = 1.0;\n"
                                "precision highp float;\nprecision highp int;\nprecision highp sampler2D;\n";
 
 static GLuint shader(GLenum type, const char* more, const char* src) {
@@ -273,6 +329,8 @@ int rgl_init(rgl_getproc_t gp) {
         g_u[i].atest = p_glGetUniformLocation(g_prog[i], "u_atest");
         g_u[i].aref = p_glGetUniformLocation(g_prog[i], "u_aref");
         g_u[i].z = p_glGetUniformLocation(g_prog[i], "u_z");
+        g_u[i].many = p_glGetUniformLocation(g_prog[i], "u_many");
+        g_u[i].cover = p_glGetUniformLocation(g_prog[i], "u_cover");
     }
     um.eye = p_glGetUniformLocation(g_prog[2], "u_eye");
     um.m = p_glGetUniformLocation(g_prog[2], "u_m");
@@ -330,11 +388,71 @@ int rgl_init(rgl_getproc_t gp) {
 static void bind_target(void);
 int rgl_ready(void) { return g_ready; }
 
+/* ---- Kantenglaettung: ein zweites Zielbild mit 4 Abtastpunkten je Bildpunkt.
+ * Ausgabe und Zuruecklesen nehmen g_color, resolve bringt es auf den Stand. */
+static void ms_free(void) {
+    if (!g_ms_fbo) return;
+    p_glDeleteFramebuffers(1, &g_ms_fbo);
+    p_glDeleteRenderbuffers(1, &g_ms_color);
+    p_glDeleteRenderbuffers(1, &g_ms_depth);
+    g_ms_fbo = 0;
+    g_ms_dirty = 0;
+}
+
+static void copy_color(GLuint from, GLuint to) {
+    p_glBindFramebuffer(GL_READ_FRAMEBUFFER, from);
+    p_glBindFramebuffer(GL_DRAW_FRAMEBUFFER, to);
+    p_glBlitFramebuffer(0, 0, g_w, g_h, 0, 0, g_w, g_h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+}
+
+static void resolve(void) {
+    if (g_ms_fbo && g_ms_dirty) copy_color(g_ms_fbo, g_fbo);
+    g_ms_dirty = 0;
+}
+
+/* Zielbild mit Glaettung nach rgl_smooth anlegen oder aufgeben; der Inhalt geht mit */
+static int ms_ready(void) {
+    if (!rgl_smooth || g_es || g_ms_bad) {
+        resolve();
+        ms_free();
+        return 0;
+    }
+    if (g_ms_fbo) return 1;
+    GLint n = 0;
+    p_glGetIntegerv(GL_MAX_SAMPLES, &n);
+    if (n > 4) n = 4;
+    while (p_glGetError() != GL_NO_ERROR) {}
+    p_glGenRenderbuffers(1, &g_ms_color);
+    p_glBindRenderbuffer(GL_RENDERBUFFER, g_ms_color);
+    p_glRenderbufferStorageMultisample(GL_RENDERBUFFER, n, GL_RGBA8, g_w, g_h);
+    p_glGenRenderbuffers(1, &g_ms_depth);
+    p_glBindRenderbuffer(GL_RENDERBUFFER, g_ms_depth);
+    p_glRenderbufferStorageMultisample(GL_RENDERBUFFER, n, GL_DEPTH_COMPONENT24, g_w, g_h);
+    p_glGenFramebuffers(1, &g_ms_fbo);
+    p_glBindFramebuffer(GL_FRAMEBUFFER, g_ms_fbo);
+    p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, g_ms_color);
+    p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, g_ms_depth);
+    if (n < 2 || p_glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE || p_glGetError() != GL_NO_ERROR) {
+        fprintf(stderr, "[gl] keine Kantenglaettung (%d Abtastpunkte)\n", (int)n);
+        ms_free();
+        g_ms_bad = 1;
+        return 0;
+    }
+    p_glDepthMask(GL_TRUE);
+    p_glClearDepth(1.0);
+    p_glClear(GL_DEPTH_BUFFER_BIT);
+    copy_color(g_fbo, g_ms_fbo);
+    fprintf(stderr, "[gl] Kantenglaettung mit %d Abtastpunkten\n", (int)n);
+    return 1;
+}
+
 int rgl_target(int w, int h) {
     rgl_flush();
     if (!g_ready || w <= 0 || h <= 0) return 0;
     if (g_fbo && w == g_w && h == g_h) return 1;
     if (g_fbo) {
+        ms_free();
+        g_ms_bad = 0;
         p_glDeleteFramebuffers(1, &g_fbo);
         p_glDeleteTextures(1, &g_color);
         p_glDeleteRenderbuffers(1, &g_depth);
@@ -413,9 +531,11 @@ static void bind_target(void) {
     if (g_win_w > 0) {
         p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
         p_glViewport(0, 0, g_win_w, g_win_h);
+        g_ms_now = 0;
         return;
     }
-    p_glBindFramebuffer(GL_FRAMEBUFFER, g_fbo);
+    g_ms_now = g_ms_dirty = ms_ready();
+    p_glBindFramebuffer(GL_FRAMEBUFFER, g_ms_now ? g_ms_fbo : g_fbo);
     p_glViewport(0, 0, g_w, g_h);
 }
 
@@ -459,6 +579,18 @@ static void set_state(const cmd_t* c) {
                   (s->tfactor & 255) / 255.0f, (s->tfactor >> 24) / 255.0f);
     p_glUniform1i(g_u[m].atest, s->atest ? (s->afunc == RGL_CMP_ALWAYS ? 0 : s->afunc) : 0);
     p_glUniform1f(g_u[m].aref, (float)s->aref);
+    p_glUniform1i(g_u[m].many, rgl_many && !g_es && s->world && s->tex && s->linear_min);
+    /* Ohne world gilt die Bildpunktmitte fuer alle Abtastpunkte: Schrift und
+     * Anzeige bleiben Punkt fuer Punkt gleich, und der Hintergrund deckt auch
+     * die erste Zeile und Spalte ganz (seine Kanten gehen durch deren Mitte) */
+    int cover = g_ms_now && rgl_cover && s->world && s->tex && !s->blend && s->atest && (s->afunc == RGL_CMP_GEQUAL || s->afunc == RGL_CMP_GREATER);
+    p_glUniform1i(g_u[m].cover, cover);
+    if (g_ms_now) {
+        if (s->world) p_glEnable(GL_MULTISAMPLE);
+        else p_glDisable(GL_MULTISAMPLE);
+        if (cover) p_glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+        else p_glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+    }
     if (s->zenable) {
         p_glEnable(GL_DEPTH_TEST);
         p_glDepthFunc(k_cmp[s->zfunc & 7]);
@@ -576,6 +708,7 @@ void rgl_mesh_draw(const rgl_mesh_view* v, const rgl_mesh_part* part, int parts)
         cmd_t c;
         memset(&c, 0, sizeof c);
         c.s = part[i].s;
+        c.s.world = 1;
         c.depth = 2;
         set_state(&c);
         p_glBindVertexArray(g_mvao[part[i].moving != 0]);
@@ -647,6 +780,8 @@ void rgl_read(uint32_t* out, int pitch_px) {
     if (!g_ready || !g_fbo) return;
     uint32_t* tmp = malloc((size_t)g_w * g_h * 4);
     if (!tmp) return;
+    ms_ready();
+    resolve();
     p_glBindFramebuffer(GL_FRAMEBUFFER, g_fbo);
     p_glReadPixels(0, 0, g_w, g_h, g_es ? GL_RGBA : GL_BGRA, GL_UNSIGNED_BYTE, tmp);
     if (g_es)
@@ -677,6 +812,8 @@ void rgl_read_window(unsigned char* rgb, int w, int h) {
 void rgl_present(int win_w, int win_h, const uint8_t* gamma, int pixels, int vp[4]) {
     rgl_flush();
     if (!g_ready || !g_fbo || win_w <= 0 || win_h <= 0) return;
+    ms_ready();
+    resolve();
     /* seitenrichtig einpassen, mittig */
     int w = win_w, h = (int)((long long)win_w * g_h / g_w);
     if (h > win_h) { h = win_h; w = (int)((long long)win_h * g_w / g_h); }

@@ -329,8 +329,13 @@ HOST_PATCHES = [
     # ganze Karte das Fenster (alle Aufrufe laufen ueber den Thunk), und Objekte
     # blenden am alten Fensterrand nicht aus.
     (0x00401FF0, 'goto L_00457E10;',
-     'tm_view_all(1); RECOMP_ITAIL(0x00457E10u); tm_view_all(0); { RECOMP_REGS_OUT(); return; }',
-     'void tm_view_all(int);'),
+     'tm_view_all(1); RECOMP_ITAIL(0x00457E10u); tm_view_all(0); tm_fern_figures(); { RECOMP_REGS_OUT(); return; }',
+     'void tm_view_all(int); extern void tm_fern_figures(void);'),
+    # Danach die Figuren in der Ferne aus Kopien (fern.c), ihre Modelle nach dem
+    # Zeichnen der Modelle FUN_00511d90 (einziger Aufruf 0x4506C5 ueber den Thunk).
+    (0x00401721, 'goto L_00511D90;',
+     'RECOMP_ITAIL(0x00511D90u); tm_fern_models(); { RECOMP_REGS_OUT(); return; }',
+     'void tm_fern_models(void);'),
     (0x00511D4D, 'eax = (int32_t)(int16_t)MEM16(0x97E18C);',
      'eax = tm_view_fade((uint32_t)(int32_t)(int16_t)MEM16(0x97E18C));', 'uint32_t tm_view_fade(uint32_t);'),
     (0x00511ECF, 'eax = (int32_t)(int16_t)MEM16(0x97E18C);',

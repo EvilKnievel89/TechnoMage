@@ -93,6 +93,7 @@ static int g_gamma_set;
 static int g_fps = 60;
 static unsigned g_draws, g_draw_verts;    /* --messen */
 #define Z_BACK   0.98f          /* wie d3dhook.c */
+#define Z_2D     0.17f          /* ebenso: davor liegt die 2D-Ebene */
 #define Z_DIST_A 0x005816A4u    /* wie steady.c */
 #define Z_DIST_B 0x00805590u
 static int g_vsync;
@@ -1561,6 +1562,26 @@ static int draw_ui(d3ddev_t* d, D3DPRIMITIVETYPE t, const rgl_vertex* v, DWORD n
     return 1;
 }
 
+/* Ein Befehl kann 2D (Anzeige, Zeiger) und Welt enthalten, das Spiel buendelt
+ * nach Textur. Kantenglaettung und vier Texturproben gelten nur fuer die Welt:
+ * dieselbe Regel je Dreieck wie scale_2d in d3dhook.c, Reihenfolge bleibt. */
+static void draw_split(int prim, const rgl_vertex* v, int n, rgl_state* s, const float* clamp, const uint8_t* world) {
+    int step = prim == RGL_TRIANGLES && n % 3 == 0 ? 3 : n, from = 0, was = 0;
+    if (!rgl_calm() || !s->zenable || s->far_away || prim < RGL_TRIANGLES) step = 0;
+    for (int i = 0; step && i < n; i += step) {
+        int is = world && world[i];
+        for (int k = 0; k < step && !is; k++) is = v[i + k].z >= Z_2D;
+        if (i && is != was) {
+            s->world = was;
+            rgl_draw_clamp(prim, v + from, i - from, s, clamp ? clamp + 4 * from : NULL);
+            from = i;
+        }
+        was = is;
+    }
+    s->world = was;
+    rgl_draw_clamp(prim, v + from, n - from, s, clamp ? clamp + 4 * from : NULL);
+}
+
 static HRESULT draw(d3ddev_t* d, D3DPRIMITIVETYPE t, DWORD fvf, const void* v, DWORD n) {
     int prim = map_prim(t);
     if (prim < 0 || !n) return D3D_OK;
@@ -1587,7 +1608,7 @@ static HRESULT draw(d3ddev_t* d, D3DPRIMITIVETYPE t, DWORD fvf, const void* v, D
     /* z = Abstand / 4 / a + b (steady.c) */
     rgl_depth(tm_dx7_depth && G32(Z_DIST_A), *GP(const float*, Z_DIST_A) * 4.0f, *GP(const float*, Z_DIST_B));
     int64_t t0 = tm_perf_begin();
-    rgl_draw_clamp(prim, vv, (int)n, &s, clamp);
+    draw_split(prim, vv, (int)n, &s, clamp, tm_persp_world(v, (unsigned)n));
     tm_perf_part(PART_GL, t0);
     g_draws++;
     g_draw_verts += n;

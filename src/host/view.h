@@ -20,6 +20,8 @@ void tm_view_tile_end(void);
  * Ersatz, liefert dessen Gastadresse. */
 #define TM_VIEW_POOL (4u * 0x25800u)
 uint32_t tm_view_pool(uint32_t orig);
+uint32_t tm_view_pool_left(void);   /* Byte bis zum Ende */
+int tm_view_wide(void);             /* Kachelfenster groesser als vom Level gewuenscht */
 
 /* steady.c, vor und nach der Projektion: holt uebergelaufene Punkte zurueck
  * (Rueckgabe: Bit je geaendertem Punkt) und projiziert einen davon neu. */
@@ -30,13 +32,14 @@ int tm_view_near(int i);        /* so nah, dass die Stelle nicht in 16 Bit passe
 
 /* Lift-Patch um die Lichtsammlung FUN_0044b520 (0x44846A). */
 void tm_view_lights(int on, uint32_t esp);
+int tm_view_light_window(int32_t* x, int32_t* z, int32_t* size);    /* welches Fenster sie nahm */
 
 /* Lift-Patch in der Figurenschleife FUN_00457e10 (0x457EA9): Umkreis, in dem
  * eine Figur lebt und gezeichnet wird. */
 uint32_t tm_view_reach(uint32_t reach);
 
 /* Menueflug mit neuem Boden: die ganze Karte als Fenster, nur waehrend
- * FUN_00457e10 (Thunk 0x401FF0); Beginn der Ausblendung von Figuren (0x511D4D)
+ * FUN_00457e10 (Thunk 0x401FF0). Dort und im Spiel mit fern.c: Beginn der Ausblendung von Figuren (0x511D4D)
  * und Modellen (0x511ECF); ferne Funken entfernen (0x51BF8C); Figur, deren Punkte gleich projiziert werden (steady.c,
  * 0 = keine mehr). */
 void tm_view_all(int on);

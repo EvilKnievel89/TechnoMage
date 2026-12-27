@@ -32,6 +32,7 @@ typedef struct rgl_state_s {
     uint32_t tfactor;           /* ARGB */
     int zenable, zwrite, zfunc;
     int far_away;               /* rgl_depth: ganz hinten statt nach z */
+    int world;                  /* 1 = gehoert zur 3D-Welt: rgl_smooth und rgl_many gelten; sonst alles wie immer */
     int blend, src, dst;
     int atest, afunc, aref;     /* aref 0..255 */
 } rgl_state;
@@ -59,6 +60,12 @@ void rgl_draw_clamp(int prim, const rgl_vertex* v, int n, const rgl_state* s, co
  * linear: Verschieden geteilte Flaechen einer Ebene bleiben in einer Ebene, und
  * dahinter ist beliebig viel Platz. */
 void rgl_depth(int on, float per, float near_);
+/* Ruhiges Bild (PLAN-Renderer.md Phase 8), nur fuer Zeichenbefehle mit world, nicht auf OpenGL ES.
+ * smooth: Kanten mit 4 Abtastpunkten je Bildpunkt, cover: auch die Raender in Texturen (Laub, Zaeune).
+ * many: vier Proben aus der Textur, wo mehrere Texel auf einen Bildpunkt fallen.
+ * Alle jederzeit aenderbar. */
+extern int rgl_smooth, rgl_cover, rgl_many;
+int rgl_calm(void);                             /* 1 = eins davon wirkt: Befehle nach world trennen lohnt sich */
 extern int rgl_queue;                          /* 1 = Zeichenbefehle sammeln, 0 = sofort (Vergleich) */
 /* Festes Netz auf der Grafikkarte (boden.c). Eckpunkte in Welteinheiten. */
 typedef struct { float pos[3], back; uint32_t color; float u, v, clamp[4]; } rgl_mesh_vertex;   /* back: so viel weiter hinten (nur Tiefe) */

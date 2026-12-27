@@ -17,6 +17,7 @@
 #include "persp.h"
 #include "plat.h"
 #include "port.h"
+#include "rgl.h"
 #include "settings.h"
 #include "steady.h"
 #include "texrep.h"
@@ -56,6 +57,9 @@ static void load_quality(void) {
     tm_dx7_tex_filter = getenv("TM_TEXTURFILTER") ? atoi(getenv("TM_TEXTURFILTER")) != 0 : ini_int("Texturfilter", 1) != 0;
     tm_dx7_depth = improve("GenaueTiefe", "TM_TIEFE");
     tm_boden_init(improve("NeuerBoden", "TM_BODEN"));
+    rgl_smooth = improve("Kantenglaettung", "TM_KANTENGLAETTUNG");
+    rgl_many = improve("RuhigeTexturen", "TM_RUHIGE_TEXTUREN");
+    tm_boden_rim = improve("Kartenrand", "TM_KARTENRAND");
     tm_steady_init(improve("RuhigeEcken", "TM_RUHIGE_ECKEN"));
     tm_texrep_on = !g_run.retro;
     tm_dx7_pixels = g_run.retro;
@@ -112,6 +116,9 @@ void tm_grafik_save(const tm_grafik_set* s) {
         ini_put("Kachelkanten", "1");
         ini_put("GenaueTiefe", "1");
         ini_put("NeuerBoden", "1");
+        ini_put("Kantenglaettung", "1");
+        ini_put("RuhigeTexturen", "1");
+        ini_put("Kartenrand", "1");
         ini_put("Texturfilter", "1");
         ini_put("HUD", "Rand");
         ini_put("Sichtweite", "");

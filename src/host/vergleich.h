@@ -14,6 +14,8 @@
  *                         waere er nicht gelaufen (in jedem Bild)
  *   TM_START=1/12         "Neues Spiel" beginnt in Welt/Abschnitt, ohne Film
  *   TM_ORT=x,z[,Grad];... der Held steht je 2 s an diesen Stellen (Kacheln)
+ *   TM_ORT_BILD=1         dazu je Stelle ein Vergleich vgl_ort_<Nummer>_a|b|a2, danach Ende
+ *   TM_SPEICHER_FERN=1    prueft jeden Durchgang von fern.c: Was aendert er im Spielspeicher?
  *   TM_RUNDE=1/1,2/4,...  nach dem Start durch diese Abschnitte, je fuenf Vergleiche
  *                         (vgl_<Welt>_<Abschnitt>_a..e, e nach allen Kartenaenderungen)
  *   TM_RUNDE_ORTE=1       stattdessen neun Orte je Karte (vgl_..._1..9)
@@ -36,5 +38,6 @@ int  tm_vergleich_on(void);
 /* Lift-Patches in FUN_004482e0: vor der ersten Kachelzeile (0x448764, rows =
  * Zahl der Zeilen) und nach der letzten (0x44A057). */
 uint32_t tm_welt_rows(uint32_t rows);
+void     tm_speicher_fern(int after, const char* what);
 void     tm_welt_done(void);
 #endif

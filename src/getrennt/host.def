@@ -44,6 +44,8 @@ EXPORTS
     tm_center_y
     tm_close_window
     tm_digit_test
+    tm_fern_figures
+    tm_fern_models
     tm_fix_fan
     tm_fix_fan_blown
     tm_fix_input

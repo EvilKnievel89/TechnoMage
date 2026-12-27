@@ -15,7 +15,7 @@
 #include "recomp_types.h"
 
 /* Bei jeder Aenderung der Schnittstelle hochzaehlen (auch konverter/spielcode.py). */
-#define TM_SPIELCODE_VERSION 2u
+#define TM_SPIELCODE_VERSION 3u
 
 extern const recomp_dispatch_entry_t* tm_spielcode_table;
 extern uint32_t tm_spielcode_count;

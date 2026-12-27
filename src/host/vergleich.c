@@ -36,6 +36,7 @@
 
 static uint8_t *g_data, *g_pool;    /* Stand vor dem Zeichnen */
 static double g_now;                /* Zeitpunkt aus der Liste, 0 = keiner */
+static int g_end;                   /* nach dem naechsten Vergleich beenden */
 static char g_want[32], g_name[32]; /* Rundreise: Vergleich im naechsten Bild; Name der Bilder */
 static int g_busy;
 
@@ -101,7 +102,18 @@ void tm_test_place(void) {
     uint32_t p = G32(PLAYER);
     if (!*list || !p) return;
     if (!first) first = GetTickCount();
-    int want = (int)((GetTickCount() - first) / 2000), i = 0;
+    DWORD t = GetTickCount() - first;
+    int want = (int)(t / 2000), i = 0;
+    /* TM_ORT_BILD=1: je Ort ein Bild vgl_ort_<Nummer>_a.ppm, nach dem letzten Ende */
+    static int seen = -1;
+    if (last >= 0 && seen != last && t % 2000 > 1500 && getenv("TM_ORT_BILD")) {
+        seen = last;
+        snprintf(g_want, sizeof g_want, "ort_%d", last);
+        const char* q = list;
+        for (int k = 0; q && k <= last; k++) if ((q = strchr(q, ';')) != NULL) q++;
+        g_end = !q;
+        return;
+    }
     const char* s = list;
     for (const char* q; i < want && (q = strchr(s, ';')) != NULL; i++) s = q + 1;
     float x, z, deg;
@@ -264,6 +276,9 @@ static int* setting(const char** name) {
     if (!strcmp(what, "kanten")) return &tm_dx7_tile_clamp;
     if (!strcmp(what, "perspektive")) return &tm_persp_on;
     if (!strcmp(what, "boden")) return &tm_boden_on;
+    if (!strcmp(what, "glatt")) return &rgl_smooth;
+    if (!strcmp(what, "laub")) return &rgl_cover;
+    if (!strcmp(what, "texturen")) return &rgl_many;
     return NULL;
 }
 
@@ -360,6 +375,7 @@ void tm_vergleich_after(void) {
     free(c);
     pass(arg, NULL, w, h);                  /* und einmal fuer den Bildschirm (ohne Menue) */
     g_now = 0;
+    if (g_end) { fflush(stderr); _Exit(0); }
 }
 
 /* ------------------------------------------------------------ Speicher um den Kachelzeichner */
@@ -384,29 +400,68 @@ uint32_t tm_welt_rows(uint32_t rows) {
     return tm_boden_rows(rows);
 }
 
-void tm_welt_done(void) {
-    tm_boden_done();
-    tm_perf_part(PART_TILES, g_t0);
-    if (!g_watch && !g_undo) return;
-    uint32_t from = 0, last = 0, words = 0, listed = 0;
+/* Was sich seit keep() geaendert hat, ohne die Zeichenliste. Rueckgabe: Worte */
+static int g_models;                /* Arbeitslisten des Modellzeichners gelten nicht als Aenderung */
+
+/* FUN_00511d90: Modellliste, Fade, Licht, Matrizen je Modell; vor jedem Lesen
+ * neu geschrieben, sonst liest sie niemand (Verweise im erzeugten Code) */
+static int is_model_work(uint32_t va) {
+    static const uint32_t k[][2] = { { 0x0080D420u, 0x0080D7A0u }, { 0x0080DFC0u, 0x0080E0C0u }, { 0x0080E2C0u, 0x0080EAC0u },
+        { 0x0080EEC0u, 0x0080EFC0u }, { 0x0080F0C0u, 0x0080F8C0u }, { 0x0080F8E0u, 0x008100E0u }, { 0x008103E8u, 0x008103F0u } };
+    for (size_t i = 0; i < sizeof k / sizeof k[0]; i++) if (va >= k[i][0] && va < k[i][1]) return 1;
+    return 0;
+}
+
+static uint32_t changes(int show, int undo, uint32_t* listed) {
+    uint32_t from = 0, last = 0, words = 0;
     int lines = 0;
+    *listed = 0;
     for (uint32_t va = DATA_FROM; va < DATA_TO; va += 4) {
         if (!(va & (PAGE - 1)) && !memcmp(GP(void*, va), g_data + (va - DATA_FROM), PAGE)) { va += PAGE - 4; continue; }
         uint32_t was;
         memcpy(&was, g_data + (va - DATA_FROM), 4);
         if (G32(va) == was) continue;
-        if (is_list(va)) { listed++; continue; }
+        if (is_list(va) || (g_models && is_model_work(va))) { ++*listed; continue; }
         words++;
         if (from && va - last > 16) {
-            if (g_watch && lines++ < 60) fprintf(stderr, "[speicher]   %08X..%08X\n", from, last + 3);
+            if (show && lines++ < 60) fprintf(stderr, "[speicher]   %08X..%08X\n", from, last + 3);
             from = 0;
         }
         if (!from) from = va;
         last = va;
-        if (g_undo) G32(va) = was;
+        if (undo) G32(va) = was;
     }
+    if (show && from) fprintf(stderr, "[speicher]   %08X..%08X\n", from, last + 3);
+    return words;
+}
+
+void tm_welt_done(void) {
+    uint32_t listed;
+    tm_boden_done();
+    tm_perf_part(PART_TILES, g_t0);
+    if (!g_watch && !g_undo) return;
+    uint32_t words = changes(g_watch, g_undo, &listed);
     if (!g_watch) return;
-    if (from) fprintf(stderr, "[speicher]   %08X..%08X\n", from, last + 3);
     fprintf(stderr, "[speicher] %g s, Welt %u/%u: Kachelzeichner aendert %u Worte ausser der Zeichenliste (%u Worte)%s\n", g_watch_at,
             G32(0x00563C6Cu), G32(0x00563C70u), words, listed, g_undo ? ", zurueckgesetzt" : "");
+}
+
+/* TM_SPEICHER_FERN=1: jeder Durchgang von fern.c, davor und danach. Meldet jede
+ * Aenderung ausserhalb der Zeichenliste und alle 300 Bilder den Stand. */
+void tm_speicher_fern(int after, const char* what) {
+    static int on = -1;
+    static unsigned passes, bad;
+    uint32_t listed;
+    if (on < 0) on = getenv("TM_SPEICHER_FERN") != NULL;
+    if (!on || (!after && !keep())) return;
+    if (!after) return;
+    g_models = 1;
+    uint32_t words = changes(0, 0, &listed);
+    if (words && bad++ < 8) {
+        fprintf(stderr, "[speicher] fern.c, %s: %u Worte geaendert\n", what, words);
+        changes(1, 0, &listed);
+    }
+    g_models = 0;
+    if (++passes % 300 == 0)
+        fprintf(stderr, "[speicher] fern.c: %u Durchgaenge, %u mit Aenderungen ausser der Zeichenliste\n", passes, bad);
 }
