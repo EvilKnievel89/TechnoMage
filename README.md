@@ -49,7 +49,8 @@ Status: version 1.8 for Windows, Linux and Android.
 and get only one file, listed under “Assets” of the newest entry:
 
 - Windows: **`TechnoMage-Installer-Windows-AMD64.exe`**
-- Linux: **`TechnoMage-Installer-Linux-AMD64.run`**
+- Linux on a PC (x86_64): **`TechnoMage-Installer-Linux-AMD64.run`**
+- Linux on ARM64 (`aarch64`): **`TechnoMage-Installer-Linux-ARM64.run`**
 
 You do not need “Source code”. Nothing else has to be installed.
 
@@ -63,9 +64,11 @@ You do not need “Source code”. Nothing else has to be installed.
   provide replacements for damaged files. Their copy-protected EXE is not used.
 - **Windows 10 or 11** (64-bit) and a graphics card with OpenGL 3.3. So far only
   Windows 11 has been tested.
-- **Or a recent Linux** on a 64-bit PC (x86_64) with glibc 2.38 or newer, such as Debian 13,
-  Ubuntu 24.04 or Fedora 39, with OpenGL 3.3 and an X11 or Wayland desktop. So far only
-  Debian 13 on Windows (WSL) has been tested.
+- **Or a recent Linux** (64-bit) on a PC (x86_64) or on ARM64 with glibc 2.38 or newer, such
+  as Debian 13, Ubuntu 24.04 or Fedora 39, with an X11 or Wayland desktop and OpenGL 3.3 or
+  OpenGL ES 3.0. So far only Debian 13 has been tested: for the PC on Windows (WSL), for
+  ARM64 in a virtual machine without a graphics card and without sound. `uname -m` shows
+  which processor you have.
 - **About 2 GB of free space** at the destination (2.6 GB with all five languages), plus
   0.4 GB on the drive with the temp folder during installation. The Android app needs
   about 1.3 GB more.
@@ -79,7 +82,7 @@ You do not need “Source code”. Nothing else has to be installed.
      so Windows may show a warning on first start. The checksum (SHA-256) is on
      the download page.
    - Linux: run `sh TechnoMage-Installer-Linux-AMD64.run` in a terminal, without
-     `sudo`. Or make the file executable in its properties and run it as a program.
+     `sudo` (on ARM64 the file with `ARM64` in its name). Or make the file executable in its properties and run it as a program.
 2. **Choose the source:** “CD image …” or “Folder or CD …”, or drag the file or
    folder onto the window. The installer finds an inserted or mounted CD by itself.
    A check mark shows that the edition fits.
@@ -90,7 +93,8 @@ You do not need “Source code”. Nothing else has to be installed.
    Android phones (APK)” or both. Then press “Install”; if only the app is ticked, the
    button reads “Build app”.
 4. **Wait.** The game's code is translated on your computer. This takes 2 to
-   3 minutes on the development machine, up to 5 with the app. Older computers need longer.
+   3 minutes on the development machine, up to 5 with the app. Older computers need longer;
+   the slow ARM64 virtual machine took almost an hour.
 5. **Play:** use the shortcut on the desktop or in the Start or application menu.
 
 | Choosing source and destination | Installation in progress |
@@ -143,6 +147,7 @@ are in German: “Einstellungen” → “Anzeige”, then “Speichern”.
 The same page has window or fullscreen, resolution, VSync, frame rate and brightness.
 In Modern the landscape reaches the edge of the picture, with characters and objects in
 the distance. Enemies still wake up only as close as in the original. Edges are smoothed too on the PC, and on the phone with “Anti-aliasing”.
+On Linux this needs a graphics card and OpenGL 3.3; it does not happen with OpenGL ES.
 “FPS display” shows frames per second and the time needed per frame at the top.
 In the main menu the dagger from the original turns in front of the selected entry. If you want its
 steel as dark as it was then, change `MenueDolch=Hell` to `MenueDolch=Original` in
@@ -309,8 +314,8 @@ The French, Italian and Spanish texts are in `src/setup/texte.h` and
 
 `paket_linux.py` builds for the processor it runs on, x86_64 or ARM64 (`aarch64`).
 Build on Debian 13 (WSL works too) with `build-essential cmake ninja-build nasm pkg-config
-dpkg-dev libsdl2-dev libopenal-dev`. In addition to `werkzeuge/python-pakete` and
-`werkzeuge/bibliotheken/khronos` from above you need:
+dpkg-dev libsdl2-dev libopenal-dev`. In addition to `werkzeuge/python-pakete`,
+`werkzeuge/bibliotheken/khronos` and `werkzeuge/bibliotheken/openal/LICENSE-pffft` from above you need:
 
 | Path | Contents |
 |---|---|
@@ -336,7 +341,7 @@ python konverter/konverter.py SOURCE --zweite SOURCE --ziel FOLDER
 needed for damaged sources, `--ziel` is the
 destination, `--pruefen` only checks, `--android` also builds the
 APK, `--nur-android` builds only the APK. `--sprache de|en|fr|it|es` works here too. On Linux
-the finished installer can do this as well, for example on a computer without a desktop:
+the finished installer can do this as well, for example on a computer without a desktop (on ARM64 the file with `ARM64` in its name):
 
 ```sh
 sh TechnoMage-Installer-Linux-AMD64.run --konsole SOURCE --ziel FOLDER

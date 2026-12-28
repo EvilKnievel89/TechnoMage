@@ -44,7 +44,8 @@ Stand: Version 1.8 für Windows, Linux und Android.
 dort beim neuesten Eintrag unter „Assets“ nur eine Datei laden:
 
 - Windows: **`TechnoMage-Installer-Windows-AMD64.exe`**
-- Linux: **`TechnoMage-Installer-Linux-AMD64.run`**
+- Linux auf einem PC (x86_64): **`TechnoMage-Installer-Linux-AMD64.run`**
+- Linux auf ARM64 (`aarch64`): **`TechnoMage-Installer-Linux-ARM64.run`**
 
 „Source code“ brauchst du nicht. Es muss nichts weiter installiert werden.
 Der Installer spricht Deutsch, Englisch, Französisch, Italienisch oder Spanisch, je
@@ -61,9 +62,11 @@ nach Sprache des Systems.
   benutzt er nicht.
 - **Windows 10 oder 11** (64 Bit) und eine Grafikkarte mit OpenGL 3.3. Getestet
   ist bisher nur Windows 11.
-- **Oder ein neueres Linux** auf einem 64-Bit-PC (x86_64) mit glibc ab 2.38, etwa
-  Debian 13, Ubuntu 24.04 oder Fedora 39, dazu OpenGL 3.3 und ein Desktop mit X11 oder
-  Wayland. Getestet ist bisher nur Debian 13 unter Windows (WSL).
+- **Oder ein neueres Linux** (64 Bit) auf einem PC (x86_64) oder auf ARM64, mit glibc
+  ab 2.38, etwa Debian 13, Ubuntu 24.04 oder Fedora 39, dazu ein Desktop mit X11 oder
+  Wayland und OpenGL 3.3 oder OpenGL ES 3.0. Getestet ist bisher nur Debian 13, für den
+  PC unter Windows (WSL) und für ARM64 in einer virtuellen Maschine ohne Grafikkarte
+  und ohne Ton. Welchen Prozessor du hast, zeigt `uname -m`.
 - **Etwa 2 GB freien Platz** am Ziel (mit allen fünf Sprachen 2,6 GB), während der
   Installation dazu 0,4 GB auf dem Laufwerk mit dem Temp-Ordner. Mit der App für
   Android sind es etwa 1,3 GB mehr.
@@ -76,7 +79,8 @@ nach Sprache des Systems.
    - Windows: `TechnoMage-Installer-Windows-AMD64.exe`. Die Datei ist nicht
      signiert, Windows kann deshalb beim ersten Start warnen. Die Prüfsumme
      (SHA-256) steht auf der Download-Seite.
-   - Linux: im Terminal `sh TechnoMage-Installer-Linux-AMD64.run`, ohne `sudo`.
+   - Linux: im Terminal `sh TechnoMage-Installer-Linux-AMD64.run`, ohne `sudo`
+     (auf ARM64 die Datei mit `ARM64` im Namen).
      Oder die Datei in den Eigenschaften ausführbar machen und als Programm
      ausführen.
 2. **Quelle wählen:** „CD-Image …“ oder „Ordner oder CD …“, oder die Datei bzw.
@@ -89,7 +93,8 @@ nach Sprache des Systems.
    Android-Handys (APK)“ oder beides. Dann „Installieren“ drücken; ist nur die App
    angekreuzt, heißt der Knopf „App bauen“.
 4. **Warten.** Der Code des Spiels wird auf deinem Rechner übersetzt. Auf dem
-   Entwicklungsrechner dauert das 2 bis 3 Minuten, mit der App bis zu 5. Ältere Rechner brauchen länger.
+   Entwicklungsrechner dauert das 2 bis 3 Minuten, mit der App bis zu 5. Ältere Rechner brauchen länger,
+   die langsame virtuelle Maschine mit ARM64 brauchte knapp eine Stunde.
 5. **Spielen:** über die Verknüpfung auf dem Desktop oder im Startmenü bzw.
    Anwendungsmenü.
 
@@ -143,6 +148,7 @@ Unter „Einstellungen“ → „Anzeige“ wechselst du die Grafik, auch mitten
 Dort stehen auch Fenster oder Vollbild, Auflösung, VSync, Bildrate und Helligkeit.
 In Modern ist die Landschaft bis zum Bildrand zu sehen, mit Figuren und Gegenständen in der
 Ferne. Gegner wachen trotzdem erst so nah auf wie im Original. Am PC sind dazu die Kanten geglättet, auf dem Handy mit „Kantenglättung“.
+Unter Linux geschieht das nur mit Grafikkarte und OpenGL 3.3, nicht mit OpenGL ES.
 „FPS-Anzeige“ blendet oben die Bilder pro Sekunde und die Rechenzeit je Bild ein.
 Vor dem gewählten Eintrag im Hauptmenü dreht sich der Dolch von damals. Soll sein Stahl so
 dunkel sein wie damals, ändere in der `TechnoMage.ini` bei den Spielständen `MenueDolch=Hell`
@@ -304,8 +310,8 @@ Italienisch und Spanisch stehen in `src/setup/texte.h` und `konverter/texte.py`;
 
 `paket_linux.py` baut für den Prozessor, auf dem es läuft, x86_64 oder ARM64 (`aarch64`).
 Gebaut wird unter Debian 13 (auch im WSL) mit `build-essential cmake ninja-build nasm
-pkg-config dpkg-dev libsdl2-dev libopenal-dev`. Zu `werkzeuge/python-pakete` und
-`werkzeuge/bibliotheken/khronos` von oben kommen:
+pkg-config dpkg-dev libsdl2-dev libopenal-dev`. Zu `werkzeuge/python-pakete`,
+`werkzeuge/bibliotheken/khronos` und `werkzeuge/bibliotheken/openal/LICENSE-pffft` von oben kommen:
 
 | Pfad | Inhalt |
 |---|---|
@@ -331,7 +337,7 @@ python konverter/konverter.py QUELLE --zweite QUELLE --ziel ORDNER
 beschädigten Quellen nötig, `--pruefen` prüft nur, `--android` baut dazu die
 APK, `--nur-android` nur die APK.
 `--sprache de|en|fr|it|es` gilt auch hier. Unter Linux geht das auch mit dem fertigen
-Installer, etwa auf einem Rechner ohne Desktop:
+Installer, etwa auf einem Rechner ohne Desktop (auf ARM64 die Datei mit `ARM64` im Namen):
 
 ```sh
 sh TechnoMage-Installer-Linux-AMD64.run --konsole QUELLE --ziel ORDNER
