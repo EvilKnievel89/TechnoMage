@@ -358,7 +358,7 @@ void tm_vergleich_after(void) {
     rgl_target_size(&w, &h);
     g_busy = 1;
     uint32_t* a = pass(arg, "a", w, h);
-    if (set) *set = !was;
+    if (set) *set = was ? 0 : set == &rgl_smooth ? 2 : 1;      /* 2: auch auf OpenGL ES */
     uint32_t* b = pass(arg, "b", w, h);
     if (set) *set = was;
     uint32_t* c = pass(arg, "a2", w, h);

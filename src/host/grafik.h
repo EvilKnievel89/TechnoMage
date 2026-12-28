@@ -14,6 +14,7 @@ typedef struct {
     int retro, vsync, fps;      /* fps 0 = ohne Grenze */
     int show_fps;               /* Bildrate im Bild anzeigen */
     int show_dev;               /* Akku und Temperaturen (nur Android): TM_DEV_* */
+    int smooth;                 /* Kantenglaettung (nur Android; am PC gehoert sie zu Modern) */
     int bright;                 /* Bildschirmhelligkeit in Zehnteln (nur Android), 0 = wie das Handy */
 } tm_grafik_set;
 

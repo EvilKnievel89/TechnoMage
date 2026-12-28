@@ -49,6 +49,15 @@ static int improve(const char* key, const char* env) {
     return e ? atoi(e) != 0 : !g_run.retro && ini_int(key, 1) != 0;
 }
 
+/* Kantenglaettung: am PC eine Verbesserung wie die anderen (Vorgabe an), am Handy
+ * eine Option im Menue (Vorgabe aus). Zum Testen: TM_KANTENGLAETTUNG=0|1|2 (2 auch
+ * auf OpenGL ES ausserhalb von Android), TM_KANTENWEG=kopie|fxaa, TM_LAUB=0. */
+static int smooth(void) {
+    const char* e = getenv("TM_KANTENGLAETTUNG");
+    int mobile = tm_plat_mobile(), on = e ? atoi(e) : !g_run.retro && g_run.smooth;
+    return on && mobile ? 2 : on;
+}
+
 /* Die Texturfilterung ist keine Verbesserung: Das Original glaettet auch. Sie
  * folgt deshalb in beiden Faellen der Datei. */
 static void load_quality(void) {
@@ -57,7 +66,11 @@ static void load_quality(void) {
     tm_dx7_tex_filter = getenv("TM_TEXTURFILTER") ? atoi(getenv("TM_TEXTURFILTER")) != 0 : ini_int("Texturfilter", 1) != 0;
     tm_dx7_depth = improve("GenaueTiefe", "TM_TIEFE");
     tm_boden_init(improve("NeuerBoden", "TM_BODEN"));
-    rgl_smooth = improve("Kantenglaettung", "TM_KANTENGLAETTUNG");
+    const char* e = getenv("TM_KANTENWEG");
+    rgl_smooth = smooth();
+    rgl_way = !e ? 0 : !strcmp(e, "kopie") ? 1 : !strcmp(e, "fxaa") ? 2 : 0;
+    e = getenv("TM_LAUB");
+    rgl_cover = !e || atoi(e);
     rgl_many = improve("RuhigeTexturen", "TM_RUHIGE_TEXTUREN");
     tm_boden_rim = improve("Kartenrand", "TM_KARTENRAND");
     tm_steady_init(improve("RuhigeEcken", "TM_RUHIGE_ECKEN"));
@@ -80,6 +93,7 @@ void tm_grafik_init(void) {
     g_run.show_fps = ini_int("FPSAnzeige", 0) != 0;
     GetPrivateProfileStringA(SEC, "AkkuAnzeige", "Pause", v, sizeof v, tm_settings_path());
     g_run.show_dev = !_stricmp(v, "Aus") ? TM_DEV_OFF : !_stricmp(v, "Immer") ? TM_DEV_ALWAYS : TM_DEV_PAUSE;
+    g_run.smooth = ini_int("Kantenglaettung", !tm_plat_mobile()) != 0;
     g_run.bright = ini_int("Bildschirmhelligkeit", 0);
     if (g_run.bright < 0 || g_run.bright > 10) g_run.bright = 0;
     if (g_run.bright) tm_plat_brightness(g_run.bright);
@@ -109,6 +123,7 @@ void tm_grafik_save(const tm_grafik_set* s) {
     ini_put_int("FPS", s->fps);
     ini_put_int("FPSAnzeige", s->show_fps);
     ini_put_int("Bildschirmhelligkeit", s->bright);
+    if (tm_plat_mobile()) ini_put_int("Kantenglaettung", s->smooth);
     ini_put("AkkuAnzeige", s->show_dev == TM_DEV_OFF ? "Aus" : s->show_dev == TM_DEV_ALWAYS ? "Immer" : "Pause");
     if (old.retro && !s->retro) {               /* zurueck zu Modern: alles an, ausser was
                                                  * jemand fuer mehr Tempo abgeschaltet hat (README) */
@@ -138,6 +153,7 @@ void tm_grafik_frame(void) {
     if (n.fps != old.fps) tm_plat_want_rate(n.fps);
     g_run = n;
     if (n.retro != old.retro) load_quality();
+    rgl_smooth = smooth();
     if (n.full != old.full || n.w != old.w || n.h != old.h || n.retro != old.retro)
         tm_display_change(!n.full, n.w, n.h, n.full != old.full || (!n.full && (n.w != old.w || n.h != old.h)));
 }

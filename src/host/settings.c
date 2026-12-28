@@ -295,7 +295,9 @@ static void write_template(FILE* f) {
           "Grafik=Modern\n"
           "; Bildrate begrenzen, 0 = keine Begrenzung (ueber 240 laeuft das Spiel zu schnell)\n"
           "FPS=60\n"
-          "; Bildrate und Rechenzeit je Bild oben in der Mitte anzeigen: 1 an, 0 aus\n"
+          "; Kanten glaetten: 1 an, 0 aus (auf dem Handy kostet das Bilder je Sekunde, dort Vorgabe aus)\n", f);
+    fprintf(f, "Kantenglaettung=%d\n", !tm_plat_mobile());
+    fputs("; Bildrate und Rechenzeit je Bild oben in der Mitte anzeigen: 1 an, 0 aus\n"
           "FPSAnzeige=0\n"
           "; Nur Android: Akku und Temperaturen anzeigen: Aus, Pause (nur im Pausemenue) oder Immer\n"
           "AkkuAnzeige=Pause\n"

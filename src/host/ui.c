@@ -105,7 +105,6 @@ static int g_mark_title;
 static tm_menu_set g_set;
 static tm_grafik_set g_disp, g_disp_saved;  /* Seite Anzeige: gewaehlt und gespeichert */
 static int g_gamma_saved;
-static int g_town, g_town_saved;            /* dazu: Stadt hinter dem Hauptmenue */
 static int g_rate[32], g_rates;
 static uint8_t* g_buf;                      /* Gastspeicher fuer Spielstandslisten */
 static uint8_t g_thumb[160 * 120];
@@ -347,9 +346,9 @@ static int pad_buttons(uint32_t bits, int from, int to, float cx, float y, float
 
 /* ------------------------------------------------------------ Einstellungen */
 enum { K_CHOICE, K_SLIDER, K_KEY, K_ACTION };
-enum { V_MODE, V_RES, V_SCALE, V_GFX, V_VSYNC, V_FPS, V_SHOW_FPS, V_SHOW_DEV, V_GAMMA, V_BRIGHT, V_TOWN };     /* row_t.id je Seite */
+enum { V_MODE, V_RES, V_SCALE, V_GFX, V_SMOOTH, V_VSYNC, V_FPS, V_SHOW_FPS, V_SHOW_DEV, V_GAMMA, V_BRIGHT };     /* row_t.id je Seite */
 enum { SO_OUT, SO_VOL };                /* SO_VOL + 0..2 */
-enum { GA_LANG, GA_WHEEL, GA_VIB, GA_GORE, GA_VIDEO };
+enum { GA_LANG, GA_WHEEL, GA_VIB, GA_GORE, GA_VIDEO, GA_TOWN };
 typedef struct { int id; const char* label; int kind, value, max; const char* text; } row_t;
 #define ROW_MAX 12
 
@@ -415,7 +414,7 @@ static int display_changed(void) {
     return g_disp.full != g_disp_saved.full || g_disp.w != g_disp_saved.w || g_disp.h != g_disp_saved.h ||
            g_disp.retro != g_disp_saved.retro || g_disp.vsync != g_disp_saved.vsync || g_disp.fps != g_disp_saved.fps ||
            g_disp.show_fps != g_disp_saved.show_fps || g_disp.show_dev != g_disp_saved.show_dev || g_disp.bright != g_disp_saved.bright ||
-           gamma_get() != g_gamma_saved || g_town != g_town_saved;
+           g_disp.smooth != g_disp_saved.smooth || gamma_get() != g_gamma_saved;
 }
 
 static int rows(row_t* r) {
@@ -436,11 +435,11 @@ static int rows(row_t* r) {
                 tm_menu_res_text(tm_menu_res_find(g_disp.w, g_disp.h)));
         }
         ROW(V_GFX, T("Grafik", "Graphics"), K_CHOICE, !g_disp.retro, 1, g_disp.retro ? T("Retro", "Retro") : T("Modern", "Modern"));
+        if (mobile && !g_disp.retro) ROW(V_SMOOTH, T("Kantengl\xE4ttung", "Anti-aliasing"), K_CHOICE, g_disp.smooth, 1, on[g_disp.smooth]);
         if (!mobile) ROW(V_VSYNC, "VSync", K_CHOICE, g_disp.vsync, 1, on[g_disp.vsync]);
         ROW(V_FPS, "FPS", K_CHOICE, rate_index(), g_rates - 1, rate_text());
         ROW(V_SHOW_FPS, T("FPS-Anzeige", "FPS display"), K_CHOICE, g_disp.show_fps, 1, on[g_disp.show_fps]);
         if (mobile) ROW(V_SHOW_DEV, T("Akku-Anzeige", "Battery display"), K_CHOICE, g_disp.show_dev, 2, dev[g_disp.show_dev]);
-        ROW(V_TOWN, T("Men\xFChintergrund", "Menu background"), K_CHOICE, g_town, 1, g_town ? "Dreamertown" : T("Bild", "Picture"));
         if (mobile) ROW(V_BRIGHT, T("Helligkeit", "Brightness"), K_SLIDER, g_disp.bright, 10, g_disp.bright ? NULL : "Auto");
         else ROW(V_GAMMA, T("Helligkeit", "Brightness"), K_SLIDER, gamma_get(), g.gamma_max, NULL);
         break;
@@ -462,6 +461,7 @@ static int rows(row_t* r) {
         ROW(GA_VIB, T("Vibration", "Vibration"), K_CHOICE, tm_pad_vibration(), 1, on[tm_pad_vibration()]);
         ROW(GA_GORE, T("Bluteffekte", "Blood effects"), K_CHOICE, tm_gore(), 2, gore[tm_gore()]);
         ROW(GA_VIDEO, T("Startvideos", "Startup videos"), K_CHOICE, tm_startvideos(), 1, on[tm_startvideos()]);
+        ROW(GA_TOWN, T("Men\xFChintergrund", "Menu background"), K_CHOICE, tm_stadt_wanted(), 1, tm_stadt_wanted() ? "Dreamertown" : T("Bild", "Picture"));
         break;
     }
     return n;
@@ -477,11 +477,11 @@ static void row_set(int id, int v) {
         case V_RES: tm_menu_res_size(v, &g_disp.w, &g_disp.h); break;
         case V_SCALE: scale_set(v); break;
         case V_GFX: g_disp.retro = !v; break;
+        case V_SMOOTH: g_disp.smooth = v; break;
         case V_VSYNC: g_disp.vsync = v; break;
         case V_FPS: g_disp.fps = g_rate[v]; break;
         case V_SHOW_FPS: g_disp.show_fps = v; break;
         case V_SHOW_DEV: g_disp.show_dev = v; break;
-        case V_TOWN: g_town = v; break;
         case V_BRIGHT: tm_plat_brightness(g_disp.bright = v); break;     /* sofort zu sehen */
         default: gamma_set(v); break;       /* schon beim Verstellen zu sehen */
         }
@@ -503,6 +503,8 @@ static void row_set(int id, int v) {
             tm_gore_set(v);
         } else if (id == GA_VIDEO) {
             tm_startvideos_set(v);
+        } else if (id == GA_TOWN) {
+            tm_stadt_want(v);
         } else {
             tm_pad_set_vibration(v);
         }
@@ -527,7 +529,6 @@ static void settings_open(void) {
     tm_grafik_get(&g_disp);
     g_disp_saved = g_disp;
     g_gamma_saved = gamma_get();
-    g_town = g_town_saved = tm_stadt_wanted();
     g_rates = tm_grafik_rates(g_rate, (int)(sizeof g_rate / sizeof g_rate[0]));
     g.gamma_max = gamma_get() > 10 ? 20 : 10;
     g.tab = TAB_VIEW;
@@ -541,8 +542,6 @@ static void display_save(void) {
         tm_grafik_save(&g_disp);
         g_disp_saved = g_disp;
         g_gamma_saved = gamma_get();
-        if (g_town != g_town_saved) tm_stadt_want(g_town);
-        g_town_saved = g_town;
         tm_ini_save();
     }
     g.msg = T("Gespeichert", "Saved");
@@ -1227,6 +1226,8 @@ static void draw_settings(void) {
                                              : T("Eingabe dr\xFC" "cken, dann die neue Taste", "Press Enter, then the new key");
     else if (g.tab == TAB_GAME && g.sel < n && r[g.sel].id == GA_VIDEO)
         foot = T("Gilt ab dem n\xE4" "chsten Start", "Applies from the next start");
+    else if (g.tab == TAB_GAME && g.sel < n && r[g.sel].id == GA_TOWN)      /* die Stadt laedt erst dort */
+        foot = T("Zu sehen im Hauptmen\xFC", "Shown in the main menu");
     else foot = T("Wirkt sofort", "Takes effect immediately");
     ud_text(foot, x + 50, 753, 43, 27, g.tab == TAB_KEYS && g.msg ? C_GOLD : C_DIM, UD_LEFT, 510);
     back_button(x, g.sel == n, H_ROW + n);

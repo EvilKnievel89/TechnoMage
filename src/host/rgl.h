@@ -60,11 +60,14 @@ void rgl_draw_clamp(int prim, const rgl_vertex* v, int n, const rgl_state* s, co
  * linear: Verschieden geteilte Flaechen einer Ebene bleiben in einer Ebene, und
  * dahinter ist beliebig viel Platz. */
 void rgl_depth(int on, float per, float near_);
-/* Ruhiges Bild (PLAN-Renderer.md Phase 8), nur fuer Zeichenbefehle mit world, nicht auf OpenGL ES.
+/* Ruhiges Bild (PLAN-Renderer.md Phase 8), nur fuer Zeichenbefehle mit world.
  * smooth: Kanten mit 4 Abtastpunkten je Bildpunkt, cover: auch die Raender in Texturen (Laub, Zaeune).
- * many: vier Proben aus der Textur, wo mehrere Texel auf einen Bildpunkt fallen.
+ *   OpenGL ES nur mit smooth = 2 (kostet dort Bilder); fehlt dem Treiber die Erweiterung, die es dort
+ *   schnell macht, wird stattdessen das fertige Bild geglaettet (FXAA).
+ * way: Testhilfe fuer OpenGL ES, 0 = selbst waehlen, 1 = Zielbild kopieren wie am PC, 2 = FXAA.
+ * many: vier Proben aus der Textur, wo mehrere Texel auf einen Bildpunkt fallen, nicht auf OpenGL ES.
  * Alle jederzeit aenderbar. */
-extern int rgl_smooth, rgl_cover, rgl_many;
+extern int rgl_smooth, rgl_cover, rgl_many, rgl_way;
 int rgl_calm(void);                             /* 1 = eins davon wirkt: Befehle nach world trennen lohnt sich */
 extern int rgl_queue;                          /* 1 = Zeichenbefehle sammeln, 0 = sofort (Vergleich) */
 /* Festes Netz auf der Grafikkarte (boden.c). Eckpunkte in Welteinheiten. */
