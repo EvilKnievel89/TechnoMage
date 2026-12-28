@@ -12,7 +12,7 @@ Installer daraus auch eine App für Android-Handys.
 ![Das Hauptmenü](doku/bilder/hauptmenue.jpg)
 
 **Hier sind keine Spieldaten enthalten.** Du brauchst dein eigenes TechnoMage.
-Stand: Version 1.7 für Windows, Linux und Android.
+Stand: Version 1.8 für Windows, Linux und Android.
 
 > **Android:** Die App hat keine Steuerung auf dem Bildschirm. Zum Spielen brauchst du einen Controller, nur die Menüs lassen sich antippen.
 
@@ -25,7 +25,7 @@ Stand: Version 1.7 für Windows, Linux und Android.
 - **Neuer Renderer mit besserer Leistung:** Die Landschaft wird beim Laden eines Levels vorbereitet und dann von der Grafikkarte gezeichnet, statt in jedem Bild Kachel für Kachel neu berechnet zu werden. Nur was sich bewegt, etwa Wasser, wird weiter aktualisiert. Auf einem Samsung Galaxy A52s läuft die Kamerafahrt hinter dem Hauptmenü mit 120 statt rund 25 Bildern pro Sekunde in Version 1.5.
 - **Freie Sicht:** Mit dem neuen Renderer reicht die Landschaft bis zum Bildrand, statt nach ein paar Kacheln im Dunst zu enden.
 - **Breitbild:** 16:9, 21:9 und Handy-Displays, die Anzeigen sitzen an den Bildrändern.
-- **Hohe Auflösung:** in der Auflösung deines Bildschirms, etwa 1080p oder 1440p, mit scharfer Schrift und am PC mit geglätteten Kanten.
+- **Hohe Auflösung:** in der Auflösung deines Bildschirms, etwa 1080p oder 1440p, mit scharfer Schrift und geglätteten Kanten (auf dem Handy einschaltbar).
 - **Controller:** Xbox und PlayStation mit passenden Knopfsymbolen, Tasten und Knöpfe sind änderbar.
 - **Neue Menüs:** Hauptmenü, Pausemenü, Einstellungen, Speichern und Laden, bedienbar mit Maus, Tastatur oder Controller.
 - **Fünf Sprachen:** Deutsch, Englisch, Französisch, Italienisch und Spanisch, im Spiel umschaltbar, wenn du die passende Verkaufsversion hast.
@@ -116,6 +116,12 @@ Akku und Temperaturen im Bild und die Helligkeit des Bildschirms. Bei FPS stehen
 Bildraten deines Handys zur Wahl, etwa 60, 90 und 120. Höhere Werte brauchen mehr Strom.
 VSync ist auf dem Handy immer an und steht dort nicht zur Wahl.
 
+„Kantenglättung“ macht in Modern die Treppchen an schrägen Kanten weicher. Sie ist auf dem
+Handy zuerst ausgeschaltet, weil sie Leistung kostet. Das Spiel nimmt MSAA mit vier Abtastpunkten,
+wenn die Grafik deines Handys das direkt unterstützt, sonst das einfachere FXAA. Auf dem
+Galaxy A52s blieben mit MSAA in den getesteten Leveln etwa 95 bis 115 von 120 Bildern pro Sekunde,
+im Hauptmenü mit Dreamertown etwa 65.
+
 **Die APK enthält das ganze Spiel aus deiner CD. Sie ist nur für dich, gib sie nicht
 weiter.** Getestet ist sie auf dem Nothing Phone (2) und dem Samsung Galaxy A52s.
 
@@ -136,11 +142,9 @@ Unter „Einstellungen“ → „Anzeige“ wechselst du die Grafik, auch mitten
 
 Dort stehen auch Fenster oder Vollbild, Auflösung, VSync, Bildrate und Helligkeit.
 In Modern ist die Landschaft bis zum Bildrand zu sehen, mit Figuren und Gegenständen in der
-Ferne. Gegner wachen trotzdem erst so nah auf wie im Original. Am PC sind dazu die Kanten geglättet.
+Ferne. Gegner wachen trotzdem erst so nah auf wie im Original. Am PC sind dazu die Kanten geglättet, auf dem Handy mit „Kantenglättung“.
 „FPS-Anzeige“ blendet oben die Bilder pro Sekunde und die Rechenzeit je Bild ein.
-Hinter dem Hauptmenü fährt die Kamera durch Dreamertown. Mit „Menühintergrund“ stellst
-du auf ein festes Bild um; auf dem Handy ist das Bild die Vorgabe, dort hat es weniger zu rechnen.
-Vor dem gewählten Eintrag dreht sich der Dolch aus dem alten Hauptmenü. Soll sein Stahl so
+Vor dem gewählten Eintrag im Hauptmenü dreht sich der Dolch von damals. Soll sein Stahl so
 dunkel sein wie damals, ändere in der `TechnoMage.ini` bei den Spielständen `MenueDolch=Hell`
 in `MenueDolch=Original`.
 
@@ -150,6 +154,7 @@ Auf der Seite „Spiel“ stellst du außer der Sprache noch ein:
 
 - **Bluteffekte:** Keine, Original oder Mehr. Eine kleine Wolke bei Treffern bleibt auch bei „Keine“.
 - **Startvideos:** Mit „Aus“ startet das Spiel ohne die Logo-Videos direkt ins Hauptmenü. Das Intro bei „Neues Spiel“ und die Zwischenfilme laufen weiter.
+- **Menühintergrund:** Hinter dem Hauptmenü fährt die Kamera durch Dreamertown, oder es steht dort ein festes Bild. Auf dem Handy ist das Bild die Vorgabe, dort hat es weniger zu rechnen.
 
 ## In einer anderen Sprache spielen
 
@@ -203,8 +208,8 @@ Das Pausemenü:
   Datei an, wenn du ein
   [Problem meldest](https://github.com/EvilKnievel89/TechnoMage/issues). Unter Linux
   erscheinen die Meldungen im Terminal, wenn du dort `tm_recomp` im Spielordner startest.
-- **Modern läuft am PC zu langsam:** Beende das Spiel und ergänze in der `TechnoMage.ini`
-  bei den Spielständen unter `[Anzeige]` die Zeilen `Kantenglaettung=0` und
+- **Modern läuft am PC zu langsam:** Beende das Spiel und ändere in der `TechnoMage.ini`
+  bei den Spielständen `Kantenglaettung=1` in `Kantenglaettung=0`. Ergänze darunter die Zeile
   `RuhigeTexturen=0`. Eine kleinere Auflösung hilft ebenfalls.
 - **Deinstallieren:** Spielordner und Verknüpfungen löschen. Spielstände und
   Einstellungen liegen getrennt davon in `Gespeicherte Spiele\TechnoMage`, unter Linux in

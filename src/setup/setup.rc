@@ -11,8 +11,8 @@ R_SCHRIFT     RCDATA "schrift.ttf"
 /* Version: FILEVERSION steht auch im Hauptmenue (cmake/Version.cmake). Bei einer neuen
    Version hier alle sechs Stellen und android/AndroidManifest.xml aendern. */
 1 VERSIONINFO
-FILEVERSION 1,7,0,0
-PRODUCTVERSION 1,7,0,0
+FILEVERSION 1,8,0,0
+PRODUCTVERSION 1,8,0,0
 FILEOS 0x4
 FILETYPE 0x1
 {
@@ -20,15 +20,15 @@ FILETYPE 0x1
     BLOCK "040704B0" {
       VALUE "FileDescription", "Installer f\374r TechnoMage (inoffizielles Fanprojekt)"
       VALUE "ProductName", "TechnoMage-Installer"
-      VALUE "FileVersion", "1.7.0"
-      VALUE "ProductVersion", "1.7.0"
+      VALUE "FileVersion", "1.8.0"
+      VALUE "ProductVersion", "1.8.0"
       VALUE "OriginalFilename", "TechnoMage-Installer-Windows-AMD64.exe"
     }
     BLOCK "040904B0" {
       VALUE "FileDescription", "Installer for TechnoMage (unofficial fan project)"
       VALUE "ProductName", "TechnoMage Installer"
-      VALUE "FileVersion", "1.7.0"
-      VALUE "ProductVersion", "1.7.0"
+      VALUE "FileVersion", "1.8.0"
+      VALUE "ProductVersion", "1.8.0"
       VALUE "OriginalFilename", "TechnoMage-Installer-Windows-AMD64.exe"
     }
   }

@@ -12,7 +12,7 @@ If you like, the installer also builds an app for Android phones from it.
 ![The main menu](doku/bilder/hauptmenue.en.jpg)
 
 **No game data is included here.** You need your own copy of TechnoMage.
-Status: version 1.7 for Windows, Linux and Android.
+Status: version 1.8 for Windows, Linux and Android.
 
 > **Android:** The app has no on-screen controls. You need a controller to play; only the menus can be tapped.
 
@@ -30,7 +30,7 @@ Status: version 1.7 for Windows, Linux and Android.
 - **New renderer with better performance:** the landscape is prepared when a level loads and then drawn by the graphics card, instead of being calculated again tile by tile for every frame. Only what moves, such as water, is still updated. On a Samsung Galaxy A52s the camera flight behind the main menu runs at 120 instead of about 25 frames per second in version 1.5.
 - **Clear view:** thanks to the new renderer the landscape reaches the edge of the picture instead of fading out after a few tiles.
 - **Widescreen:** 16:9, 21:9 and phone displays, with the status display at the edges of the screen.
-- **High resolution:** runs at the resolution of your screen, for example 1080p or 1440p, with crisp text and smoothed edges on the PC.
+- **High resolution:** runs at the resolution of your screen, for example 1080p or 1440p, with crisp text and smoothed edges (optional on the phone).
 - **Controllers:** Xbox and PlayStation controllers with matching button symbols; keys and buttons can be changed.
 - **New menus:** main menu, pause menu, settings, and saving and loading, all usable with mouse, keyboard or controller.
 - **Five languages:** German, English, French, Italian and Spanish can be switched during the game if you have the matching retail version.
@@ -116,6 +116,11 @@ temperatures on screen, and the brightness of the display. FPS offers the refres
 your phone, such as 60, 90 and 120. Higher values use more power. VSync is always on there
 and not offered as a setting.
 
+“Anti-aliasing” softens the jagged look of slanted edges in Modern. It is off by default on
+the phone because it costs performance. The game uses MSAA with four samples if your phone’s
+graphics chip supports it directly, otherwise the simpler FXAA. With MSAA on the Galaxy A52s
+the levels tested kept about 95 to 115 of 120 frames per second, the main menu with Dreamertown about 65.
+
 **The APK contains the whole game from your CD. It is only for you, do not pass it on.**
 It has been tested on the Nothing Phone (2) and the Samsung Galaxy A52s.
 
@@ -137,11 +142,9 @@ are in German: “Einstellungen” → “Anzeige”, then “Speichern”.
 
 The same page has window or fullscreen, resolution, VSync, frame rate and brightness.
 In Modern the landscape reaches the edge of the picture, with characters and objects in
-the distance. Enemies still wake up only as close as in the original. On the PC edges are smoothed too.
+the distance. Enemies still wake up only as close as in the original. Edges are smoothed too on the PC, and on the phone with “Anti-aliasing”.
 “FPS display” shows frames per second and the time needed per frame at the top.
-Behind the main menu the camera travels through Dreamertown. “Menu background” switches to
-a still picture; on the phone the picture is the default, it is less work for the device.
-The dagger from the old main menu turns in front of the selected entry. If you want its
+In the main menu the dagger from the original turns in front of the selected entry. If you want its
 steel as dark as it was then, change `MenueDolch=Hell` to `MenueDolch=Original` in
 `TechnoMage.ini`, next to the saves.
 
@@ -151,6 +154,7 @@ Besides the language, the “Game” page has these settings:
 
 - **Blood effects:** None, Original or More. A small cloud on hits remains even with “None”.
 - **Startup videos:** With “Off” the game skips the logo videos and starts straight in the main menu. The intro at “New game” and the story videos still play.
+- **Menu background:** Behind the main menu the camera travels through Dreamertown, or there is a still picture. On the phone the picture is the default, it is less work for the device.
 
 ## Playing in another language
 
@@ -206,8 +210,8 @@ to the main menu.
   `Saved Games\TechnoMage\TechnoMage.log`, rewritten on every start. Attach that
   file when you [report a problem](https://github.com/EvilKnievel89/TechnoMage/issues).
   On Linux the messages appear in the terminal if you start `tm_recomp` in the game folder there.
-- **Modern is too slow on your PC:** Quit the game and add the lines `Kantenglaettung=0`
-  and `RuhigeTexturen=0` below `[Anzeige]` in `TechnoMage.ini`, next to the saves.
+- **Modern is too slow on your PC:** Quit the game and change `Kantenglaettung=1` to
+  `Kantenglaettung=0` in `TechnoMage.ini`, next to the saves. Add the line `RuhigeTexturen=0` below it.
   A lower resolution helps too.
 - **Uninstalling:** Delete the game folder and the shortcuts. Saved games and
   settings are kept separately in `Saved Games\TechnoMage`, on Linux in
