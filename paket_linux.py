@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Baut Hauptprogramm und Installer fuer Linux: TechnoMage-Installer-Linux-AMD64.run
+"""Baut Hauptprogramm und Installer fuer Linux: TechnoMage-Installer-Linux-AMD64.run,
+auf einem Rechner mit ARM64 TechnoMage-Installer-Linux-ARM64.run
 
 Nur fuer Entwickler. Laeuft unter Linux oder im WSL (Debian 13), siehe README
 "Selbst bauen". Gebraucht wird werkzeuge/linux/download mit den dort genannten
 Dateien. Gebaut wird in ~/.cache/tm-linux (--bau ORDNER), weil werkzeuge und
 Ergebnis auch auf einem Windows-Laufwerk liegen koennen.
 
-Aufbau von TechnoMage-Installer-Linux-AMD64.run:
+Aufbau des Installers:
   start.sh | tar.gz mit start/ (Python, SDL2, Fenster) | Bloecke (xz) |
   Verzeichnis (xz, JSON) | Fuss (32 Byte)
   Fuss:         "TMSETUP2", u64 Lage, u64 Laenge, u32 CRC-32 des Verzeichnisses, u32 0
@@ -23,6 +24,7 @@ import io
 import json
 import lzma
 import os
+import platform
 import re
 import shutil
 import struct
@@ -39,7 +41,9 @@ LADEN = os.path.join(HIER, 'werkzeuge', 'linux', 'download')
 WINE = os.path.join(HIER, 'werkzeuge', 'linux', 'wine-include')
 KHRONOS = os.path.join(HIER, 'werkzeuge', 'bibliotheken', 'khronos')
 HUELLE = os.path.join(HIER, 'build', 'android', 'huelle.apk')          # paket_android.py, unter Windows gebaut
-INSTALLER = os.path.join(HIER, 'TechnoMage-Installer-Linux-AMD64.run')
+PROZESSOR = platform.machine()                                          # gebaut wird fuer den eigenen Rechner
+NAME = {'x86_64': 'AMD64', 'aarch64': 'ARM64'}.get(PROZESSOR)
+INSTALLER = os.path.join(HIER, 'TechnoMage-Installer-Linux-%s.run' % NAME)
 
 
 def geladen(muster):
@@ -73,8 +77,8 @@ def baum(a, b, *weg):
 def auspacken(bau):
     """Zig, Python und die Quellen von SDL2 einmal auspacken."""
     werk = os.path.join(bau, 'werk')
-    for name, muster in (('zig', 'zig-x86_64-linux-*.tar.xz'), ('python', 'cpython-*-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz'),
-                         ('sdl', 'SDL2-2.*.tar.gz')):
+    for name, muster in (('zig', 'zig-%s-linux-*.tar.xz' % PROZESSOR),
+                         ('python', 'cpython-*-%s-unknown-linux-gnu-install_only_stripped.tar.gz' % PROZESSOR), ('sdl', 'SDL2-2.*.tar.gz')):
         ziel = os.path.join(werk, name)
         if os.path.isdir(ziel):
             continue
@@ -87,8 +91,8 @@ def auspacken(bau):
         os.rmdir(ziel + '.neu')
         if name == 'python':
             pakete = glob.glob(os.path.join(ziel, 'lib', 'python3.*', 'site-packages'))[0]
-            for rad in ('pillow-*.whl', 'capstone-*.whl'):
-                with zipfile.ZipFile(geladen(rad)) as r:
+            for rad in ('pillow-*_%s.whl', 'capstone-*_%s.whl'):
+                with zipfile.ZipFile(geladen(rad % PROZESSOR)) as r:
                     r.extractall(pakete)
             rein = os.path.join(HIER, 'werkzeuge', 'python-pakete')         # nur Python, fuer beide Systeme gleich
             for p in ('pefile.py', 'ordlookup'):
@@ -117,14 +121,16 @@ def python_paket(quelle, ziel):
 
 
 def zig_paket(quelle, ziel):
-    """Zig nur fuer C unter Linux mit glibc auf x86_64 und fuer Android."""
+    """Zig nur fuer C unter Linux mit glibc auf diesem Prozessor und fuer Android."""
+    koepfe = ['any-linux-any', 'generic-glibc', 'aarch64-linux-any', 'aarch64-linux-gnu']
+    if PROZESSOR == 'x86_64':
+        koepfe += ['x86-linux-any', 'x86-linux-gnu']
     def weg(rel, name):
         if rel == '.':
             return name in ('docs', 'lldb', 'build-web', 'init', 'libcxx', 'libcxxabi', 'libtsan')
         if rel == 'libc':
             return name in ('darwin', 'freebsd', 'mingw', 'musl', 'netbsd', 'openbsd', 'wasi')
-        return rel == 'libc/include' and name not in ('any-linux-any', 'generic-glibc', 'x86-linux-any', 'x86-linux-gnu',
-                                                             'aarch64-linux-any', 'aarch64-linux-gnu')
+        return rel == 'libc/include' and name not in koepfe
     lib = os.path.join(quelle, 'lib')
     for o, ds, fs in os.walk(lib):
         rel = os.path.relpath(o, lib)
@@ -159,7 +165,7 @@ def zusammenstellen(bau, werk, prog, lib):
         kopie(os.path.join(HIER, 'pcrecomp', f), os.path.join(kern, 'pcrecomp', f))
     kopie(prog, os.path.join(kern, 'programm', 'tm_recomp'), 0o755)
     kopie(sdl, os.path.join(kern, 'programm', 'lib', 'libSDL2-2.0.so.0'))
-    kopie('/usr/lib/x86_64-linux-gnu/libopenal.so.1', os.path.join(kern, 'programm', 'lib', 'libopenal.so.1'))
+    kopie('/usr/lib/%s-linux-gnu/libopenal.so.1' % PROZESSOR, os.path.join(kern, 'programm', 'lib', 'libopenal.so.1'))
     kopie(os.path.join(start, 'symbol.png'), os.path.join(kern, 'programm', 'TechnoMage.png'))
     kopie(HUELLE, os.path.join(kern, 'programm', 'huelle.apk'))
     zig_paket(os.path.join(werk, 'zig'), os.path.join(kern, 'zig'))
@@ -208,6 +214,7 @@ def packen(paket):
     teil1 = roh.getvalue()
     with open(os.path.join(HIER, 'src', 'setup', 'linux', 'start.sh'), encoding='utf-8') as f:
         skript = f.read().replace('\r\n', '\n').replace('@LAENGE@', str(len(teil1)))
+    skript = skript.replace('@PROZESSOR@', PROZESSOR).replace('@NAME@', NAME)
     n = len(skript.replace('@AB@', '').encode())
     ab = next(k for k in range(n, n + 20) if n + len(str(k)) + 1 == k)       # Zahl steht selbst im Skript, tail zaehlt ab 1
     kopf = skript.replace('@AB@', str(ab)).encode()
@@ -248,6 +255,8 @@ def main():
     a = ap.parse_args()
     if not sys.platform.startswith('linux'):
         sys.exit('paket_linux.py laeuft unter Linux, unter Windows so: wsl python3 paket_linux.py')
+    if not NAME:
+        sys.exit('Fuer diesen Prozessor (%s) gibt es keinen Installer.' % PROZESSOR)
     if not a.nur_programm:
         pruefe_huelle()
     werk = auspacken(a.bau)

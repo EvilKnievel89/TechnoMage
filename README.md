@@ -307,20 +307,21 @@ The French, Italian and Spanish texts are in `src/setup/texte.h` and
 
 ### Linux
 
+`paket_linux.py` builds for the processor it runs on, x86_64 or ARM64 (`aarch64`).
 Build on Debian 13 (WSL works too) with `build-essential cmake ninja-build nasm pkg-config
 dpkg-dev libsdl2-dev libopenal-dev`. In addition to `werkzeuge/python-pakete` and
 `werkzeuge/bibliotheken/khronos` from above you need:
 
 | Path | Contents |
 |---|---|
-| `werkzeuge/linux/download` | `zig-x86_64-linux-0.17.1.tar.xz`, `cpython-3.14.*-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz` (python-build-standalone), `SDL2-2.32.10.tar.gz`, the Linux wheels of `pillow==13.0.0` and `capstone==5.0.9`, `DejaVuSerifCondensed.ttf` |
+| `werkzeuge/linux/download` | `zig-x86_64-linux-0.17.1.tar.xz`, `cpython-3.14.*-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz` (python-build-standalone), each with `aarch64` in the name for ARM64, `SDL2-2.32.10.tar.gz`, the Linux wheels of `pillow==13.0.0` and `capstone==5.0.9` for that processor, `DejaVuSerifCondensed.ttf` |
 | `werkzeuge/linux/wine-include` | `include/windows` of Wine 10.0 (headers for building only) |
 
 ```sh
 python3 paket_linux.py
 ```
 
-The result is `TechnoMage-Installer-Linux-AMD64.run`, a shell script with an archive attached. It unpacks
+The result is `TechnoMage-Installer-Linux-AMD64.run` or, on ARM64, `TechnoMage-Installer-Linux-ARM64.run`, a shell script with an archive attached. It unpacks
 itself to `~/.cache` and cleans up when it ends. On the first run `bibliotheken_linux.sh`
 downloads the Debian source package of ffmpeg and builds it (Bink only). Texts used only on
 Linux are in `src/setup/linux/fenster.py`.

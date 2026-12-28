@@ -302,20 +302,21 @@ Italienisch und Spanisch stehen in `src/setup/texte.h` und `konverter/texte.py`;
 
 ### Linux
 
+`paket_linux.py` baut für den Prozessor, auf dem es läuft, x86_64 oder ARM64 (`aarch64`).
 Gebaut wird unter Debian 13 (auch im WSL) mit `build-essential cmake ninja-build nasm
 pkg-config dpkg-dev libsdl2-dev libopenal-dev`. Zu `werkzeuge/python-pakete` und
 `werkzeuge/bibliotheken/khronos` von oben kommen:
 
 | Pfad | Inhalt |
 |---|---|
-| `werkzeuge/linux/download` | `zig-x86_64-linux-0.17.1.tar.xz`, `cpython-3.14.*-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz` (python-build-standalone), `SDL2-2.32.10.tar.gz`, die Linux-Wheels von `pillow==13.0.0` und `capstone==5.0.9`, `DejaVuSerifCondensed.ttf` |
+| `werkzeuge/linux/download` | `zig-x86_64-linux-0.17.1.tar.xz`, `cpython-3.14.*-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz` (python-build-standalone), für ARM64 jeweils mit `aarch64` im Namen, `SDL2-2.32.10.tar.gz`, die Linux-Wheels von `pillow==13.0.0` und `capstone==5.0.9` für diesen Prozessor, `DejaVuSerifCondensed.ttf` |
 | `werkzeuge/linux/wine-include` | `include/windows` von Wine 10.0 (nur Header zum Bauen) |
 
 ```sh
 python3 paket_linux.py
 ```
 
-Ergebnis ist `TechnoMage-Installer-Linux-AMD64.run`: ein Shellskript mit angehängtem Archiv. Es
+Ergebnis ist `TechnoMage-Installer-Linux-AMD64.run`, unter ARM64 `TechnoMage-Installer-Linux-ARM64.run`: ein Shellskript mit angehängtem Archiv. Es
 entpackt sich nach `~/.cache` und räumt beim Beenden auf. ffmpeg (nur Bink) lädt und baut
 `bibliotheken_linux.sh` beim ersten Mal aus dem Debian-Quellpaket. Texte nur für Linux
 stehen in `src/setup/linux/fenster.py`.

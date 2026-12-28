@@ -1,10 +1,12 @@
 """Was sich zwischen Windows und Linux unterscheidet."""
 import ctypes
 import os
+import platform
 import subprocess
 import uuid
 
 WINDOWS = os.name == 'nt'
+ARM = not WINDOWS and platform.machine() == 'aarch64'
 PROGRAMM = 'tm_recomp.exe' if WINDOWS else 'tm_recomp'
 SPIELCODE = 'spielcode.dll' if WINDOWS else 'spielcode.so'
 ZIG = 'zig.exe' if WINDOWS else 'zig'

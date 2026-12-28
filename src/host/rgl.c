@@ -80,6 +80,7 @@ static int g_ms_now;                    /* bind_target: es wird gerade dorthin g
 static int g_ms_tile;                   /* zeichnet mit WAY_TILE in g_color */
 static int g_ms_dirty;                  /* neuer als g_color */
 static int g_ms_bad;                    /* hat nicht geklappt, nicht weiter versuchen */
+static int g_software;                  /* Mesa rechnet ohne Grafikkarte, siehe rgl_init */
 int rgl_smooth, rgl_cover = 1, rgl_many, rgl_way;
 
 /* Womit geglaettet wird. WAY_COPY: eigenes Zielbild, danach kopiert (PC). WAY_TILE: mit der Erweiterung in g_color
@@ -87,7 +88,7 @@ int rgl_smooth, rgl_cover = 1, rgl_many, rgl_way;
  * und scharf bleiben soll (1) und was Welt (0). */
 enum { WAY_NONE, WAY_COPY, WAY_TILE, WAY_FXAA };
 static int way(void) {
-    if (!g_es) return rgl_smooth && !g_ms_bad ? WAY_COPY : WAY_NONE;
+    if (!g_es) return rgl_smooth && !g_ms_bad && !g_software ? WAY_COPY : WAY_NONE;
     if (rgl_smooth < 2) return WAY_NONE;
     if (rgl_way == 1) return g_ms_bad ? WAY_NONE : WAY_COPY;
     return p_texture_ms && !g_ms_bad && rgl_way != 2 ? WAY_TILE : WAY_FXAA;
@@ -415,6 +416,9 @@ int rgl_init(rgl_getproc_t gp) {
     if (!p_glClearDepth && !p_glClearDepthf) { fprintf(stderr, "[gl] glClearDepth fehlt\n"); return 0; }
     fprintf(stderr, "[gl] %s / %s / %s\n", (const char*)p_glGetString(GL_VENDOR), (const char*)p_glGetString(GL_RENDERER),
             (const char*)p_glGetString(GL_VERSION));
+    /* Mesa ohne Grafikkarte: Nach glDisable(GL_MULTISAMPLE) stimmt dort die Tiefe nicht, in Figuren und
+     * Gegenstaenden fehlen Teile (Mesa 25.0.7, x86_64 und ARM64). Ohne Glaettung ist es auch schneller. */
+    if (!g_es && strstr((const char*)p_glGetString(GL_RENDERER), "llvmpipe")) g_software = 1;
     if (g_es) {
         p_invalidate = (PFNGLINVALIDATEFRAMEBUFFERPROC)gp("glInvalidateFramebuffer");
         if (has_extension("GL_EXT_multisampled_render_to_texture")) {

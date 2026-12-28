@@ -1,5 +1,5 @@
 # =============================================================================
-# TechnoMage - Hauptprogramm fuer Linux (64 Bit) ohne Spielcode, aus
+# TechnoMage - Hauptprogramm fuer Linux (64 Bit, x86_64 und ARM64) ohne Spielcode, aus
 # CMakeLists.txt eingebunden. Gebaut wird mit paket_linux.py.
 #
 # Statt native32 dient win32hle aus pcrecomp als Ersatz fuer Windows. Der
@@ -39,16 +39,22 @@ if(ANDROID)
   set_target_properties(tm_recomp PROPERTIES OUTPUT_NAME main)
   # 128 GB statt 16 TB: manche Kernel kennen nur Orte unter 512 GB (auch in konverter/spielcode.py)
   set(MEM_BASE 0x2000000000ull)
-  # char mit Vorzeichen und getrenntes Multiplizieren/Addieren wie auf x86; ohne
-  # WINE_UNIX_LIB belegen die Wine-Header das Register x18
-  target_compile_options(tm_recomp PRIVATE -fsigned-char -ffp-contract=off)
-  target_compile_definitions(tm_recomp PRIVATE WINE_UNIX_LIB)
 else()
   list(APPEND HOST_SOURCES "${CMAKE_SOURCE_DIR}/src/getrennt/linux/spielcode_lin.c")
   find_package(PkgConfig REQUIRED)
   pkg_check_modules(OPENAL REQUIRED IMPORTED_TARGET openal)
   add_executable(tm_recomp ${HOST_SOURCES} ${HLE_SOURCES})
-  set(MEM_BASE 0x100000000000ull)
+  if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+    set(MEM_BASE 0x1000000000ull)       # 64 GB: unter 512 GB (Raspberry Pi 4), auch in konverter/spielcode.py
+  else()
+    set(MEM_BASE 0x100000000000ull)
+  endif()
+endif()
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+  # char mit Vorzeichen und getrenntes Multiplizieren/Addieren wie auf x86; ohne
+  # WINE_UNIX_LIB belegen die Wine-Header das Register x18
+  target_compile_options(tm_recomp PRIVATE -fsigned-char -ffp-contract=off)
+  target_compile_definitions(tm_recomp PRIVATE WINE_UNIX_LIB)
 endif()
 target_include_directories(tm_recomp PRIVATE
   src/getrennt/linux src/getrennt src/host src/host/lin ${RT}/recomp32 ${RT}/win32hle

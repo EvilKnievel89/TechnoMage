@@ -51,10 +51,10 @@ EIGENE = {
     'Choose this folder': ('Choisir ce dossier', 'Scegli questa cartella', 'Elegir esta carpeta'),
     'Nothing to choose here.': ('Rien à choisir ici.', "Qui non c'è nulla da scegliere.", 'Aquí no hay nada que elegir.'),
     'This folder cannot be opened.': ("Ce dossier ne peut pas être ouvert.", 'Questa cartella non può essere aperta.', 'No se puede abrir esta carpeta.'),
-    'No window can be opened here: %s\nWithout a window: sh TechnoMage-Installer-Linux-AMD64.run --konsole SOURCE --ziel FOLDER': (
-        "Impossible d'ouvrir une fenêtre ici\u00a0: %s\nSans fenêtre\u00a0: sh TechnoMage-Installer-Linux-AMD64.run --konsole SOURCE --ziel DOSSIER",
-        'Qui non si può aprire una finestra: %s\nSenza finestra: sh TechnoMage-Installer-Linux-AMD64.run --konsole ORIGINE --ziel CARTELLA',
-        'Aquí no se puede abrir una ventana: %s\nSin ventana: sh TechnoMage-Installer-Linux-AMD64.run --konsole ORIGEN --ziel CARPETA'),
+    'No window can be opened here: %s\nWithout a window: sh %s --konsole SOURCE --ziel FOLDER': (
+        "Impossible d'ouvrir une fenêtre ici\u00a0: %s\nSans fenêtre\u00a0: sh %s --konsole SOURCE --ziel DOSSIER",
+        'Qui non si può aprire una finestra: %s\nSenza finestra: sh %s --konsole ORIGINE --ziel CARTELLA',
+        'Aquí no se puede abrir una ventana: %s\nSin ventana: sh %s --konsole ORIGEN --ziel CARPETA'),
 }
 
 
@@ -1425,7 +1425,7 @@ def main():
             elif s == '--ziel':
                 ziel = wert
         elif s in ('--help', '-h'):
-            print(__doc__.split('\n\n', 2)[2])
+            print(__doc__.split('\n\n', 2)[2].replace('TechnoMage-Installer-Linux-AMD64.run', os.path.basename(last)))
             return 0
         elif not s.startswith('-'):
             f.quelle = os.path.abspath(s)
@@ -1435,8 +1435,8 @@ def main():
     try:
         f.zeige()
     except OSError as e:
-        print(T('Hier l\u00e4sst sich kein Fenster \u00f6ffnen: %s\nOhne Fenster: sh TechnoMage-Installer-Linux-AMD64.run --konsole QUELLE --ziel ORDNER',
-                'No window can be opened here: %s\nWithout a window: sh TechnoMage-Installer-Linux-AMD64.run --konsole SOURCE --ziel FOLDER') % e, file=sys.stderr)
+        print(T('Hier l\u00e4sst sich kein Fenster \u00f6ffnen: %s\nOhne Fenster: sh %s --konsole QUELLE --ziel ORDNER',
+                'No window can be opened here: %s\nWithout a window: sh %s --konsole SOURCE --ziel FOLDER') % (e, os.path.basename(last)), file=sys.stderr)
         return 1
     return 0
 

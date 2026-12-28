@@ -125,8 +125,13 @@ def erzeugen(exe, ziel, kerne, melde):
 
 ALLGEMEIN = ['-O2', '-fno-strict-aliasing', '-fwrapv', '-fno-sanitize=undefined', '-ffp-contract=off', '-w',
              '-DRECOMP_RETADDR=0u', '-DRECOMP_LOCAL_REGS']
+LINKEN = []
 if system.WINDOWS:
     OPTIONEN = ALLGEMEIN + ['-target', 'x86-windows-gnu', '-mcpu=pentium4', '-DRECOMP_FLAT_MEMORY']
+elif system.ARM:                # char mit Vorzeichen wie auf x86; Speicherseiten je nach Kernel 4, 16 oder 64 KB
+    OPTIONEN = ALLGEMEIN + ['-target', 'aarch64-linux-gnu.2.38', '-fsigned-char', '-fPIC', '-fvisibility=hidden',
+                 '-DRECOMP_MEM_BASE=0x1000000000ull']
+    LINKEN = ['-Wl,-z,max-page-size=65536']
 else:                           # Speicher des Spiels als Block an fester Stelle, wie in cmake/Linux.cmake
     OPTIONEN = ALLGEMEIN + ['-target', 'x86_64-linux-gnu.2.38', '-mcpu=x86_64', '-fPIC', '-fvisibility=hidden',
                  '-DRECOMP_MEM_BASE=0x100000000000ull']
@@ -166,4 +171,4 @@ def uebersetzen(zig, ordner, dateien, bibliothek, dll, kerne, melde, android=Fal
             raise
     with open(os.path.join(ordner, 'objekte.txt'), 'w') as f:
         f.write('\n'.join(d[:-2] + endung for d in dateien))
-    lauf('-shared', '-s', *(ANDROID_LINKEN if android else []), '-o', dll, '@objekte.txt', *([bibliothek] if bibliothek else []))
+    lauf('-shared', '-s', *(ANDROID_LINKEN if android else LINKEN), '-o', dll, '@objekte.txt', *([bibliothek] if bibliothek else []))

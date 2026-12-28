@@ -1,6 +1,6 @@
 #!/bin/sh
-# TechnoMage-Installer fuer Linux (x86_64). Start: sh TechnoMage-Installer-Linux-AMD64.run
-# Installer for Linux (x86_64). To start:           sh TechnoMage-Installer-Linux-AMD64.run
+# TechnoMage-Installer fuer Linux (@PROZESSOR@). Start: sh TechnoMage-Installer-Linux-@NAME@.run
+# Installer for Linux (@PROZESSOR@). To start:           sh TechnoMage-Installer-Linux-@NAME@.run
 #
 # Diese Datei ist ein Skript mit angehaengtem Inhalt (paket_linux.py). Es packt
 # Python, SDL2 und das Fenster in einen eigenen Ordner aus und startet es; beim
@@ -9,9 +9,12 @@ set -eu
 ab=@AB@
 laenge=@LAENGE@
 
-case "$(uname -s) $(uname -m)" in
-"Linux x86_64") ;;
-*) echo "TechnoMage: Gebraucht wird Linux auf einem PC mit 64 Bit. / This needs 64-bit Linux on a PC (x86_64)." >&2; exit 1 ;;
+# getconf: Auf dem Raspberry Pi gibt es 32-Bit-Systeme mit 64-Bit-Kernel
+case "$(uname -s) $(uname -m) $(getconf LONG_BIT 2>/dev/null || echo 64)" in
+"Linux @PROZESSOR@ 64") ;;
+"Linux x86_64 64") echo "TechnoMage: Für diesen Rechner ist TechnoMage-Installer-Linux-AMD64.run richtig. / Please use TechnoMage-Installer-Linux-AMD64.run on this computer." >&2; exit 1 ;;
+"Linux aarch64 64") echo "TechnoMage: Für diesen Rechner ist TechnoMage-Installer-Linux-ARM64.run richtig. / Please use TechnoMage-Installer-Linux-ARM64.run on this computer." >&2; exit 1 ;;
+*) echo "TechnoMage: Gebraucht wird ein Linux mit 64 Bit (x86_64 oder ARM64). / This needs 64-bit Linux (x86_64 or ARM64)." >&2; exit 1 ;;
 esac
 glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null | sed 's/.* //') || glibc=
 if [ -z "$glibc" ] || [ "$(printf '%s\n' 2.38 "$glibc" | sort -V | head -n 1)" != 2.38 ]; then
